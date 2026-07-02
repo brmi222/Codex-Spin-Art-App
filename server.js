@@ -820,6 +820,156 @@ function publicPayment(payment) {
   };
 }
 
+function publicBookingConfirmation(store, booking) {
+  if (!booking) return null;
+  const experience = getExperience(store, booking.experienceId);
+  const resource = getResource(store, booking.resourceId);
+  return {
+    id: booking.id,
+    status: booking.status,
+    paymentStatus: booking.paymentStatus,
+    experienceName: booking.experienceName || experience?.name || "Spin Art experience",
+    resourceName: resource?.calendarLabel || resource?.name || "",
+    startsAt: booking.startsAt,
+    endsAt: booking.endsAt,
+    guestCount: booking.guestCount,
+    projectName: booking.projectName || "",
+    occasion: booking.occasion || "",
+    customer: {
+      name: booking.customer?.name || "",
+      email: booking.customer?.email || "",
+      phone: booking.customer?.phone || ""
+    },
+    subtotalCents: booking.subtotalCents,
+    discountCents: booking.discountCents,
+    taxCents: booking.taxCents,
+    totalCents: booking.totalCents,
+    amountDueNowCents: booking.amountDueNowCents,
+    balanceCents: booking.balanceCents,
+    waiverStatus: booking.waiverStatus,
+    notifications: Array.isArray(booking.notificationLog) ? booking.notificationLog : []
+  };
+}
+
+function dateForIcs(iso) {
+  return new Date(iso).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
+}
+
+function escapeIcs(value) {
+  return String(value || "")
+    .replace(/\\/g, "\\\\")
+    .replace(/\n/g, "\\n")
+    .replace(/,/g, "\\,")
+    .replace(/;/g, "\\;");
+}
+
+function buildBookingIcs(store, booking) {
+  const confirmation = publicBookingConfirmation(store, booking);
+  const business = store.business || {};
+  const title = `${confirmation.experienceName} at ${business.name || "Spin Art Raleigh"}`;
+  const description = [
+    `${confirmation.guestCount} guest${confirmation.guestCount === 1 ? "" : "s"}`,
+    confirmation.projectName ? `Project: ${confirmation.projectName}` : "",
+    confirmation.balanceCents ? `Balance due in store: $${(confirmation.balanceCents / 100).toFixed(2)}` : "",
+    "Please arrive 15 minutes early."
+  ].filter(Boolean).join("\\n");
+  return [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Spin Art Raleigh//Booking//EN",
+    "CALSCALE:GREGORIAN",
+    "BEGIN:VEVENT",
+    `UID:${booking.id}@spinart-raleigh`,
+    `DTSTAMP:${dateForIcs(new Date().toISOString())}`,
+    `DTSTART:${dateForIcs(booking.startsAt)}`,
+    `DTEND:${dateForIcs(booking.endsAt)}`,
+    `SUMMARY:${escapeIcs(title)}`,
+    `DESCRIPTION:${escapeIcs(description)}`,
+    `LOCATION:${escapeIcs(business.address || "Spin Art Raleigh")}`,
+    "END:VEVENT",
+    "END:VCALENDAR"
+  ].join("\r\n");
+}
+
+function notificationExists(booking, type, audience) {
+  return (booking.notificationLog || []).some(item => item.type === type && item.audience === audience);
+}
+
+function queueNotification(store, booking, { type, audience, subject, to, body }) {
+  booking.notificationLog = Array.isArray(booking.notificationLog) ? booking.notificationLog : [];
+  if (notificationExists(booking, type, audience)) return null;
+  const entry = {
+    id: crypto.randomUUID(),
+    type,
+    audience,
+    channel: "email",
+    status: "logged",
+    to,
+    subject,
+    body,
+    createdAt: new Date().toISOString()
+  };
+  booking.notificationLog.push(entry);
+  console.log(`[notification:${audience}] ${subject} -> ${to || "not configured"}`);
+  return entry;
+}
+
+function queueBookingConfirmedNotifications(store, booking) {
+  const business = store.business || {};
+  const confirmationUrl = `/confirmation.html?booking=${encodeURIComponent(booking.id)}`;
+  const when = new Intl.DateTimeFormat("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit"
+  }).format(new Date(booking.startsAt));
+  const balanceLine = Number(booking.balanceCents || 0) > 0
+    ? `Remaining balance due in store: $${(booking.balanceCents / 100).toFixed(2)}.`
+    : "Your reservation is paid in full.";
+
+  queueNotification(store, booking, {
+    type: "booking_confirmed",
+    audience: "customer",
+    to: booking.customer?.email || "",
+    subject: `${business.name || "Spin Art Raleigh"} booking confirmed`,
+    body: [
+      `Hi ${booking.customer?.name || "there"}, your ${booking.experienceName} booking is confirmed for ${when}.`,
+      `${balanceLine}`,
+      "Please arrive 15 minutes early.",
+      `Confirmation: ${confirmationUrl}`
+    ].join("\n")
+  });
+
+  queueNotification(store, booking, {
+    type: "booking_confirmed",
+    audience: "staff",
+    to: business.email || "",
+    subject: `New booking: ${booking.experienceName} for ${when}`,
+    body: [
+      `${booking.customer?.name || "Guest"} booked ${booking.experienceName}.`,
+      `${booking.guestCount} guest${booking.guestCount === 1 ? "" : "s"}${booking.projectName ? ` | ${booking.projectName}` : ""}`,
+      booking.customer?.phone ? `Phone: ${booking.customer.phone}` : "",
+      booking.customer?.email ? `Email: ${booking.customer.email}` : "",
+      `Booking: ${booking.id}`
+    ].filter(Boolean).join("\n")
+  });
+}
+
+function markBookingPaymentComplete(store, booking, payment = null) {
+  const now = new Date().toISOString();
+  if (payment) {
+    payment.status = "paid";
+    payment.paidAt = now;
+    payment.updatedAt = now;
+  }
+  booking.status = "paid";
+  booking.paymentStatus = "paid";
+  booking.paidAt = booking.paidAt || now;
+  booking.updatedAt = now;
+  queueBookingConfirmedNotifications(store, booking);
+}
+
 async function createCheckoutPayment(store, booking, breakdown, req) {
   const now = new Date().toISOString();
   const provider = PAYMENT_PROVIDER === "square" && isSquareConfigured() ? "square" : "mock";
@@ -1121,6 +1271,24 @@ async function handleApi(req, res, url) {
     });
   }
 
+  if (req.method === "GET" && url.pathname.startsWith("/api/bookings/") && url.pathname.endsWith("/confirmation")) {
+    const bookingId = url.pathname.split("/")[3];
+    const booking = store.bookings.find(item => item.id === bookingId);
+    if (!booking) return sendJson(res, 404, { error: "Booking not found." });
+    return sendJson(res, 200, { booking: publicBookingConfirmation(store, booking) });
+  }
+
+  if (req.method === "GET" && url.pathname.startsWith("/api/bookings/") && url.pathname.endsWith("/calendar.ics")) {
+    const bookingId = url.pathname.split("/")[3];
+    const booking = store.bookings.find(item => item.id === bookingId);
+    if (!booking) return sendJson(res, 404, { error: "Booking not found." });
+    res.writeHead(200, {
+      "Content-Type": "text/calendar; charset=utf-8",
+      "Content-Disposition": `attachment; filename="spin-art-booking-${booking.id}.ics"`
+    });
+    return res.end(buildBookingIcs(store, booking));
+  }
+
   if (req.method === "POST" && url.pathname === "/api/discounts/preview") {
     const payload = await parseBody(req);
     const experience = getExperience(store, payload.experienceId);
@@ -1368,6 +1536,8 @@ async function handleApi(req, res, url) {
       payment = await createCheckoutPayment(store, booking, breakdown, req);
       booking.paymentIds.push(payment.id);
       store.payments.push(payment);
+    } else if (booking.paymentStatus === "paid") {
+      queueBookingConfirmedNotifications(store, booking);
     }
 
     if (discountResult.discount) {
@@ -1410,15 +1580,8 @@ async function handleApi(req, res, url) {
     const booking = store.bookings.find(item => item.id === payment.bookingId);
     if (!booking) return sendJson(res, 404, { error: "Booking not found." });
 
-    const now = new Date().toISOString();
-    payment.status = "paid";
     payment.providerPaymentId = `mock_${crypto.randomUUID()}`;
-    payment.paidAt = now;
-    payment.updatedAt = now;
-    booking.status = "paid";
-    booking.paymentStatus = "paid";
-    booking.paidAt = now;
-    booking.updatedAt = now;
+    markBookingPaymentComplete(store, booking, payment);
 
     await writeStore(store);
     return sendJson(res, 200, { booking, payment: publicPayment(payment) });
@@ -1463,14 +1626,7 @@ async function handleApi(req, res, url) {
         sourceId: payload.sourceId
       });
 
-      const now = new Date().toISOString();
-      payment.status = "paid";
-      payment.paidAt = now;
-      payment.updatedAt = now;
-      booking.status = "paid";
-      booking.paymentStatus = "paid";
-      booking.paidAt = now;
-      booking.updatedAt = now;
+      markBookingPaymentComplete(store, booking, payment);
 
       await writeStore(store);
       return sendJson(res, 200, { booking, payment: publicPayment(payment) });

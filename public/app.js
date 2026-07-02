@@ -36,6 +36,12 @@ const escapeAttr = value => String(value || "")
   .replaceAll("\"", "&quot;")
   .replaceAll("<", "&lt;")
   .replaceAll(">", "&gt;");
+const escapeHtml = value => String(value || "")
+  .replaceAll("&", "&amp;")
+  .replaceAll("<", "&lt;")
+  .replaceAll(">", "&gt;")
+  .replaceAll("\"", "&quot;")
+  .replaceAll("'", "&#039;");
 
 const heroActionWords = [
   { label: "Pour", color: "#f6c445" },
@@ -1057,6 +1063,11 @@ function syncWaiverNamesFromBooking() {
   });
 }
 
+function goToConfirmation(bookingId) {
+  if (!bookingId) return;
+  window.location.href = `/confirmation.html?booking=${encodeURIComponent(bookingId)}`;
+}
+
 function participantWaivers() {
   const participants = [...document.querySelectorAll("[data-participant-row]")].map(card => {
     const value = field => card.querySelector(`[data-participant-field='${field}']`)?.value.trim() || "";
@@ -1160,6 +1171,7 @@ async function submitBooking(event) {
         "bookingStatus",
         `Confirmed ${result.booking.experienceName} for ${shortDateTime(result.booking.startsAt)}.`
       );
+      goToConfirmation(result.booking.id);
     }
     event.target.reset();
     setDefaultDate();
@@ -1226,6 +1238,7 @@ function renderPaymentPanel(payment, booking) {
         "bookingStatus",
         `Payment complete. ${result.booking.experienceName} is confirmed for ${shortDateTime(result.booking.startsAt)}.`
       );
+      goToConfirmation(result.booking.id);
       renderPaymentPanel(null, null);
       await loadAvailability();
     } catch (error) {
@@ -1310,6 +1323,7 @@ async function initSquareCheckout(payment, booking) {
           "bookingStatus",
           `Payment complete. ${result.booking.experienceName} is confirmed for ${shortDateTime(result.booking.startsAt)}.`
         );
+        goToConfirmation(result.booking.id);
         renderPaymentPanel(null, null);
         await loadAvailability();
       } catch (error) {
@@ -2307,6 +2321,7 @@ function renderEmployeeBookingDetail(date, row, resource, cell, booking) {
       return addOn ? `${item.quantity || 1}x ${addOn.name}` : "";
     })
     .filter(Boolean);
+  const notifications = Array.isArray(booking.notificationLog) ? booking.notificationLog : [];
 
   target.innerHTML = `
     <button type="button" class="employee-back-button" id="employeeBackToSlot">Back to ${row.time}</button>
@@ -2372,6 +2387,7 @@ function renderEmployeeBookingDetail(date, row, resource, cell, booking) {
       <strong>Activity</strong>
       <p>${booking.source === "employee" ? "Staff created this booking" : "Customer created this booking"} on ${shortDateTime(booking.createdAt)}.</p>
       ${booking.paidAt ? `<p>Payment recorded ${shortDateTime(booking.paidAt)}.</p>` : ""}
+      ${notifications.length ? notifications.map(item => `<p>${item.audience === "staff" ? "Staff alert" : "Customer confirmation"} ${item.status} ${item.createdAt ? `on ${shortDateTime(item.createdAt)}` : ""}.</p>`).join("") : ""}
     </section>
   `;
 
@@ -2579,6 +2595,90 @@ async function initBooking() {
   el("bookingForm").addEventListener("submit", submitBooking);
 }
 
+async function initConfirmation() {
+  const target = el("confirmationContent");
+  if (!target) return;
+  const params = new URLSearchParams(window.location.search);
+  const bookingId = params.get("booking");
+  if (!bookingId) {
+    target.innerHTML = `
+      <p class="eyebrow">Missing booking</p>
+      <h1>We could not find a booking reference.</h1>
+      <a class="button-link" href="/book.html">Start a booking</a>
+    `;
+    return;
+  }
+
+  try {
+    const { booking } = await api(`/api/bookings/${encodeURIComponent(bookingId)}/confirmation`);
+    const balance = Number(booking.balanceCents || 0);
+    const isConfirmed = ["paid", "confirmed"].includes(String(booking.status || "").toLowerCase()) || booking.paymentStatus === "paid";
+    const heroLabel = isConfirmed ? "Booking confirmed" : "Payment needed";
+    const heroCopy = isConfirmed
+      ? `${shortDateTime(booking.startsAt)} for ${booking.guestCount} guest${booking.guestCount === 1 ? "" : "s"}.`
+      : `Your ${booking.experienceName} reservation is waiting on payment before it is confirmed.`;
+    const notificationRows = (booking.notifications || []).map(item => `
+      <li>
+        <strong>${item.audience === "staff" ? "Staff alert" : "Customer confirmation"}</strong>
+        <span>${escapeHtml(item.status)} | ${escapeHtml(item.to || "No destination configured")}</span>
+      </li>
+    `).join("");
+
+    target.innerHTML = `
+      <section class="confirmation-hero">
+        <p class="eyebrow">${heroLabel}</p>
+        <h1>${escapeHtml(booking.experienceName)}</h1>
+        <p>${escapeHtml(heroCopy)}</p>
+        <div class="confirmation-actions">
+          ${isConfirmed ? `<a class="button-link" href="/api/bookings/${encodeURIComponent(booking.id)}/calendar.ics">Add to calendar</a>` : ""}
+          <a class="button-link secondary-link" href="/book.html">Book another</a>
+        </div>
+      </section>
+      <section class="confirmation-grid">
+        <article>
+          <span>Guest</span>
+          <strong>${escapeHtml(booking.customer.name)}</strong>
+          <p>${escapeHtml(booking.customer.email)}${booking.customer.phone ? ` | ${escapeHtml(booking.customer.phone)}` : ""}</p>
+        </article>
+        <article>
+          <span>Project</span>
+          <strong>${escapeHtml(booking.projectName || booking.experienceName)}</strong>
+          <p>${escapeHtml(booking.occasion || "General visit")}</p>
+        </article>
+        <article>
+          <span>Payment</span>
+          <strong>${booking.paymentStatus.replaceAll("_", " ")}</strong>
+          <p>${balance ? `${dollars(balance)} remaining balance due in store.` : "Paid in full after checkout."}</p>
+        </article>
+        <article>
+          <span>Waiver</span>
+          <strong>${booking.waiverStatus.replaceAll("_", " ")}</strong>
+          <p>Staff can verify waiver status before your session starts.</p>
+        </article>
+      </section>
+      <section class="confirmation-next">
+        <h2>Before you arrive</h2>
+        <ul>
+          <li>Arrive 15 minutes early so staff can check you in and help you suit up.</li>
+          <li>Wear clothes and shoes that can handle a little paint energy.</li>
+          <li>Canvas and pour pieces may need drying time unless quick dry is selected.</li>
+        </ul>
+      </section>
+      <section class="confirmation-next">
+        <h2>Notification log</h2>
+        <p>Provider connection comes next. For now, these confirmation events are recorded on the booking.</p>
+        <ul class="notification-log">${notificationRows || "<li>No notifications logged yet.</li>"}</ul>
+      </section>
+    `;
+  } catch (error) {
+    target.innerHTML = `
+      <p class="eyebrow">Could not load confirmation</p>
+      <h1>${error.message}</h1>
+      <a class="button-link" href="/book.html">Back to booking</a>
+    `;
+  }
+}
+
 async function initAdmin() {
   initAdminTabs();
   hydrateAdminContentFields();
@@ -2662,6 +2762,7 @@ async function init() {
   }
   if (page === "landing") await initLanding();
   if (page === "booking") await initBooking();
+  if (page === "confirmation") await initConfirmation();
   if (page === "admin") await initAdmin();
   if (page === "employee") await initEmployee();
 }
