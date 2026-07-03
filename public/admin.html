@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Admin | Spin Art Raleigh</title>
-    <link rel="stylesheet" href="/styles.css?v=24">
+    <link rel="stylesheet" href="/styles.css?v=26">
   </head>
   <body data-page="admin">
     <header class="topbar admin-topbar">
@@ -35,6 +35,7 @@
 
       <nav class="admin-tabs" aria-label="Admin sections">
         <button type="button" class="active" data-admin-tab="bookings">Bookings</button>
+        <button type="button" data-admin-tab="customers">Customers</button>
         <button type="button" data-admin-tab="content">Content</button>
         <button type="button" data-admin-tab="media">Media</button>
         <button type="button" data-admin-tab="game">Game</button>
@@ -47,6 +48,23 @@
         <div class="admin-card">
           <h2>Upcoming bookings</h2>
           <div class="booking-list" id="adminBookings"></div>
+        </div>
+      </section>
+
+      <section class="admin-panel" data-admin-panel="customers">
+        <div class="admin-card">
+          <div class="admin-section-heading">
+            <div>
+              <h2>Customers</h2>
+              <p class="admin-help">First-pass CRM view built from booking history. Dedicated customer profiles, tags, and campaign automation can build on this.</p>
+            </div>
+            <label class="admin-search">
+              Search customers
+              <input type="search" id="customerSearch" placeholder="Name, email, phone, occasion">
+            </label>
+          </div>
+          <div class="customer-summary-grid" id="customerSummary"></div>
+          <div class="customer-list" id="adminCustomers"></div>
         </div>
       </section>
 

@@ -6,6 +6,7 @@ const state = {
   appliedGiftCard: null,
   employeeDiscount: null,
   employeeGiftCard: null,
+  adminBookings: [],
   squareCard: null,
   squareCardPaymentId: null
 };
@@ -1355,12 +1356,159 @@ function hydrateAdminContentFields() {
   setValue("editLogo", site.hero.logoUrl || "");
 }
 
+function normalizeCustomerKey(booking) {
+  const customer = booking.customer || {};
+  const email = String(customer.email || "").trim().toLowerCase();
+  const phone = String(customer.phone || "").replace(/\D/g, "");
+  const name = String(customer.name || "Guest").trim().toLowerCase();
+  return email || phone || `${name}-${booking.id}`;
+}
+
+function occasionLabel(occasionId) {
+  if (!occasionId) return "";
+  return occasionOptions.find(option => option.id === occasionId)?.label || occasionId.replaceAll("-", " ");
+}
+
+function customerStatusLabel(customer) {
+  if (customer.nextBooking) return `Next: ${shortDateTime(customer.nextBooking.startsAt)}`;
+  if (customer.lastBooking) return `Last: ${shortDateTime(customer.lastBooking.startsAt)}`;
+  return "No visits scheduled";
+}
+
+function buildCustomerRecords(bookings = []) {
+  const customers = new Map();
+  const now = Date.now();
+
+  bookings.forEach(booking => {
+    const customerInfo = booking.customer || {};
+    const key = normalizeCustomerKey(booking);
+    if (!customers.has(key)) {
+      customers.set(key, {
+        key,
+        name: customerInfo.name || "Guest",
+        email: customerInfo.email || "",
+        phone: customerInfo.phone || "",
+        bookings: [],
+        totalCents: 0,
+        paidCents: 0,
+        tags: new Set(),
+        occasions: new Set(),
+        nextBooking: null,
+        lastBooking: null
+      });
+    }
+
+    const customer = customers.get(key);
+    customer.name = customer.name === "Guest" && customerInfo.name ? customerInfo.name : customer.name;
+    customer.email = customer.email || customerInfo.email || "";
+    customer.phone = customer.phone || customerInfo.phone || "";
+    customer.bookings.push(booking);
+    customer.totalCents += Number(booking.totalCents || 0);
+    if (["paid", "checked_in", "completed", "confirmed"].includes(booking.status)) {
+      customer.paidCents += Number(booking.amountDueNowCents || booking.depositCents || 0);
+    }
+    if (booking.occasion) customer.occasions.add(occasionLabel(booking.occasion));
+    if (booking.occasion && booking.occasion !== "just-for-fun") customer.tags.add(occasionLabel(booking.occasion));
+    if (booking.giftCard) customer.tags.add("Gift card");
+    if (booking.discount) customer.tags.add("Discount");
+    if (booking.status === "no_show") customer.tags.add("No-show");
+    if (booking.paymentStatus && booking.paymentStatus !== "paid") customer.tags.add("Balance");
+
+    const startsAt = new Date(booking.startsAt).getTime();
+    if (startsAt >= now && (!customer.nextBooking || startsAt < new Date(customer.nextBooking.startsAt).getTime())) {
+      customer.nextBooking = booking;
+    }
+    if (startsAt < now && (!customer.lastBooking || startsAt > new Date(customer.lastBooking.startsAt).getTime())) {
+      customer.lastBooking = booking;
+    }
+  });
+
+  return [...customers.values()]
+    .map(customer => ({
+      ...customer,
+      bookings: customer.bookings.sort((a, b) => new Date(b.startsAt) - new Date(a.startsAt)),
+      tags: [...customer.tags],
+      occasions: [...customer.occasions]
+    }))
+    .sort((a, b) => {
+      const aTime = new Date(a.nextBooking?.startsAt || a.lastBooking?.startsAt || 0).getTime();
+      const bTime = new Date(b.nextBooking?.startsAt || b.lastBooking?.startsAt || 0).getTime();
+      return bTime - aTime;
+    });
+}
+
+function renderAdminCustomers() {
+  const target = el("adminCustomers");
+  const summaryTarget = el("customerSummary");
+  if (!target || !summaryTarget) return;
+
+  const search = String(el("customerSearch")?.value || "").trim().toLowerCase();
+  const customers = buildCustomerRecords(state.adminBookings || []);
+  const filtered = customers.filter(customer => {
+    const haystack = [
+      customer.name,
+      customer.email,
+      customer.phone,
+      ...customer.tags,
+      ...customer.occasions,
+      ...customer.bookings.map(booking => `${booking.experienceName || experienceName(booking.experienceId)} ${booking.projectName || ""}`)
+    ].join(" ").toLowerCase();
+    return !search || haystack.includes(search);
+  });
+
+  const repeatCustomers = customers.filter(customer => customer.bookings.length > 1).length;
+  const upcomingCustomers = customers.filter(customer => customer.nextBooking).length;
+  const balanceCustomers = customers.filter(customer => customer.tags.includes("Balance")).length;
+  summaryTarget.innerHTML = `
+    <div class="customer-summary"><strong>${customers.length}</strong><span>Total customers</span></div>
+    <div class="customer-summary"><strong>${repeatCustomers}</strong><span>Repeat guests</span></div>
+    <div class="customer-summary"><strong>${upcomingCustomers}</strong><span>Upcoming visits</span></div>
+    <div class="customer-summary"><strong>${balanceCustomers}</strong><span>Open balances</span></div>
+  `;
+
+  target.innerHTML = filtered.length ? filtered.map(customer => `
+    <details class="customer-row">
+      <summary>
+        <div class="customer-avatar">${escapeHtml(customer.name.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join("").toUpperCase() || "G")}</div>
+        <div>
+          <strong>${escapeHtml(customer.name)}</strong>
+          <span>${escapeHtml(customer.email || "No email")} ${customer.phone ? `| ${escapeHtml(customer.phone)}` : ""}</span>
+          <small>${customerStatusLabel(customer)}</small>
+        </div>
+        <div class="customer-metrics">
+          <strong>${customer.bookings.length}</strong>
+          <span>booking${customer.bookings.length === 1 ? "" : "s"}</span>
+        </div>
+        <div class="customer-metrics">
+          <strong>${dollars(customer.totalCents)}</strong>
+          <span>total</span>
+        </div>
+      </summary>
+      <div class="customer-detail">
+        <div class="customer-tags">
+          ${customer.tags.length ? customer.tags.map(tag => `<span>${escapeHtml(tag)}</span>`).join("") : "<span>No tags yet</span>"}
+        </div>
+        <div class="customer-bookings">
+          ${customer.bookings.map(booking => `
+            <article>
+              <strong>${escapeHtml(booking.experienceName || experienceName(booking.experienceId))}</strong>
+              <span>${shortDateTime(booking.startsAt)} | ${booking.guestCount} guest${Number(booking.guestCount || 0) === 1 ? "" : "s"} | ${escapeHtml((booking.status || "").replaceAll("_", " "))}</span>
+              <small>${booking.projectName ? `Project: ${escapeHtml(booking.projectName)} | ` : ""}${booking.occasion ? `Occasion: ${escapeHtml(occasionLabel(booking.occasion))} | ` : ""}Balance: ${dollars(booking.balanceCents || 0)}</small>
+            </article>
+          `).join("")}
+        </div>
+      </div>
+    </details>
+  `).join("") : "<p>No customers match that search.</p>";
+}
+
 async function loadAdmin() {
   const admin = await api("/api/admin");
   state.config.discounts = admin.discounts || [];
   state.config.giftCards = admin.giftCards || [];
   const bookings = admin.bookings;
   const payments = admin.payments || [];
+  state.adminBookings = bookings || [];
   const target = el("adminBookings");
   if (!target) return;
 
@@ -1419,6 +1567,7 @@ async function loadAdmin() {
   renderDiscountAdmin();
   renderGiftCardAdmin();
   renderChoiceGameAdmin();
+  renderAdminCustomers();
 }
 
 function hydrateDiscountForm() {
@@ -2690,6 +2839,7 @@ async function initAdmin() {
   renderAdminMedia();
 
   el("refreshAdmin").addEventListener("click", loadAdmin);
+  el("customerSearch").addEventListener("input", renderAdminCustomers);
   el("saveContent").addEventListener("click", saveContent);
   el("mediaUploadForm").addEventListener("submit", uploadAdminMedia);
   el("saveScheduleSettings").addEventListener("click", saveScheduleSettings);
