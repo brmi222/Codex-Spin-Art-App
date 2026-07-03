@@ -848,6 +848,27 @@ function publicBookingConfirmation(store, booking) {
     amountDueNowCents: booking.amountDueNowCents,
     balanceCents: booking.balanceCents,
     waiverStatus: booking.waiverStatus,
+    participants: Array.isArray(booking.participants) ? booking.participants.map(participant => ({
+      name: participant.name || "",
+      isMinor: Boolean(participant.isMinor),
+      guardianName: participant.guardianName || "",
+      waiverSigned: Boolean(participant.waiverSigned)
+    })) : [],
+    waivers: Array.isArray(booking.waivers) ? booking.waivers.map(waiver => ({
+      id: waiver.id,
+      type: waiver.type || waiver.version || "waiver",
+      signerName: waiver.signerName || "",
+      participantNames: Array.isArray(waiver.participantNames)
+        ? waiver.participantNames
+        : Array.isArray(waiver.participants)
+          ? waiver.participants.map(participant => participant.name).filter(Boolean)
+          : [],
+      photoReleaseAccepted: Boolean(waiver.photoReleaseAccepted || waiver.photoRelease),
+      riskAccepted: Boolean(waiver.riskAccepted || waiver.acceptedTerms || waiver.accepted),
+      signedAt: waiver.signedAt || waiver.acceptedAt || "",
+      acceptedAt: waiver.acceptedAt || waiver.signedAt || "",
+      version: waiver.version || "v1"
+    })) : [],
     notifications: Array.isArray(booking.notificationLog) ? booking.notificationLog : []
   };
 }
@@ -1547,6 +1568,27 @@ async function handleApi(req, res, url) {
     const breakdown = pricingBreakdown(store, experience, guestCount, addOnIds, projectId, paymentMode, [], discountResult.discount, giftCardResult.giftCard);
 
     const acceptedAt = new Date().toISOString();
+    const bookingWaivers = payload.waiver
+      ? [{
+          id: crypto.randomUUID(),
+          bookingId: "",
+          ...payload.waiver,
+          signerEmail: String(payload.customer.email).trim(),
+          signerPhone: String(payload.customer.phone || "").trim(),
+          acceptedAt,
+          signedAt: acceptedAt,
+          version: "v1"
+        }]
+      : Array.isArray(payload.waivers)
+        ? payload.waivers.map(waiver => ({
+            id: crypto.randomUUID(),
+            bookingId: "",
+            ...waiver,
+            acceptedAt,
+            signedAt: acceptedAt,
+            version: waiver.version || "v1"
+          }))
+        : [];
     const booking = {
       id: crypto.randomUUID(),
       status: breakdown.paymentDueCents > 0 ? "pending_payment" : "paid",
@@ -1583,9 +1625,15 @@ async function handleApi(req, res, url) {
         ...payload.waiver,
         acceptedAt
       } : null,
-      waivers: Array.isArray(payload.waivers)
-        ? payload.waivers.map(waiver => ({ ...waiver, acceptedAt }))
-        : [],
+      waivers: bookingWaivers,
+      participants: bookingWaivers.flatMap(waiver => Array.isArray(waiver.participants)
+        ? waiver.participants.map(participant => ({
+            name: String(participant.name || "").trim(),
+            isMinor: participant.participantType === "minor" || participant.isMinor === true,
+            guardianName: String(participant.guardianName || "").trim(),
+            waiverSigned: Boolean(waiver.riskAccepted || waiver.acceptedTerms)
+          })).filter(participant => participant.name)
+        : []),
       customer: {
         name: String(payload.customer.name).trim(),
         email: String(payload.customer.email).trim(),
@@ -1595,6 +1643,7 @@ async function handleApi(req, res, url) {
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString()
     };
+    booking.waivers = booking.waivers.map(waiver => ({ ...waiver, bookingId: booking.id }));
 
     let payment = null;
     if (giftCardResult.giftCard && breakdown.giftCardCents > 0) {
@@ -1749,6 +1798,32 @@ async function handleApi(req, res, url) {
     if (payload.status && allowedStatuses.has(payload.status)) booking.status = payload.status;
     if (payload.waiverStatus && ["not_sent", "sent", "signed", "accepted_online"].includes(payload.waiverStatus)) {
       booking.waiverStatus = payload.waiverStatus;
+      if (payload.waiverStatus === "signed") {
+        const signedAt = new Date().toISOString();
+        const existingWaivers = Array.isArray(booking.waivers) ? booking.waivers : [];
+        if (!existingWaivers.some(waiver => waiver.type === "staff_verified")) {
+          booking.waivers = [
+            ...existingWaivers,
+            {
+              id: crypto.randomUUID(),
+              bookingId: booking.id,
+              type: "staff_verified",
+              signerName: booking.customer?.name || "Guest",
+              signerEmail: booking.customer?.email || "",
+              signerPhone: booking.customer?.phone || "",
+              signature: booking.customer?.name || "Staff verified",
+              riskAccepted: true,
+              acceptedTerms: true,
+              photoReleaseAccepted: false,
+              participants: Array.isArray(booking.participants) ? booking.participants : [],
+              participantNames: Array.isArray(booking.participants) ? booking.participants.map(participant => participant.name).filter(Boolean) : [],
+              signedAt,
+              acceptedAt: signedAt,
+              version: "staff-verification-v1"
+            }
+          ];
+        }
+      }
     }
     if (payload.paymentStatus && ["pending", "pay_in_store", "paid", "failed", "refunded"].includes(payload.paymentStatus)) {
       booking.paymentStatus = payload.paymentStatus;

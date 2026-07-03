@@ -1375,6 +1375,25 @@ function customerStatusLabel(customer) {
   return "No visits scheduled";
 }
 
+function waiverSummary(booking) {
+  const waivers = Array.isArray(booking.waivers) ? booking.waivers : [];
+  const participants = Array.isArray(booking.participants) ? booking.participants : [];
+  const status = String(booking.waiverStatus || "not_sent").replaceAll("_", " ");
+  const signedCount = waivers.filter(waiver => waiver.riskAccepted || waiver.acceptedTerms || waiver.type === "staff_verified").length;
+  const participantCount = participants.length || waivers.reduce((count, waiver) => {
+    const names = Array.isArray(waiver.participantNames) ? waiver.participantNames : [];
+    const waiverParticipants = Array.isArray(waiver.participants) ? waiver.participants : [];
+    return Math.max(count, names.length, waiverParticipants.length);
+  }, 0);
+  const signedAt = waivers.find(waiver => waiver.signedAt || waiver.acceptedAt)?.signedAt || waivers.find(waiver => waiver.signedAt || waiver.acceptedAt)?.acceptedAt;
+  return [
+    status,
+    signedCount ? `${signedCount} waiver${signedCount === 1 ? "" : "s"} attached` : "no waiver record",
+    participantCount ? `${participantCount} participant${participantCount === 1 ? "" : "s"}` : "",
+    signedAt ? `signed ${shortDateTime(signedAt)}` : ""
+  ].filter(Boolean).join(" | ");
+}
+
 function buildCustomerRecords(bookings = []) {
   const customers = new Map();
   const now = Date.now();
@@ -1542,7 +1561,7 @@ async function loadAdmin() {
         ${booking.discount ? `<small>Discount: ${booking.discount.code} (${dollars(booking.discountCents || booking.discount.discountCents || 0)})</small><br>` : ""}
         ${booking.giftCard ? `<small>Gift card: ${booking.giftCard.code} (${dollars(booking.giftCardCents || booking.giftCard.amountCents || 0)})</small><br>` : ""}
         <small>Payment: ${(booking.paymentStatus || booking.status).replaceAll("_", " ")} | Due now: ${dollars(booking.amountDueNowCents || booking.depositCents)} | Tax: ${dollars(booking.taxCents || 0)} | Balance: ${dollars(booking.balanceCents)}</small><br>
-        <small>Waiver: ${booking.waiverStatus.replaceAll("_", " ")}</small>
+        <small>Waiver: ${waiverSummary(booking)}</small>
       </div>
       <div class="booking-actions">
         <button type="button" data-booking="${booking.id}" data-status="checked_in">Check in</button>
@@ -2391,7 +2410,7 @@ function renderEmployeeDetail(date, row, resource, cell) {
           ${booking.projectName ? `<p>Project: ${booking.projectName}</p>` : ""}
           ${booking.occasion ? `<p>Occasion: ${booking.occasion}</p>` : ""}
           <div class="payment-pill ${paymentClass(booking)}">${paymentLabel(booking)}</div>
-          <p>Payment: ${(booking.paymentStatus || booking.status).replaceAll("_", " ")} | Waiver: ${booking.waiverStatus.replaceAll("_", " ")}</p>
+          <p>Payment: ${(booking.paymentStatus || booking.status).replaceAll("_", " ")} | Waiver: ${waiverSummary(booking)}</p>
           <div class="employee-booking-actions">
             <button type="button" data-employee-detail="${booking.id}">View details</button>
             ${statusActions(booking)}
@@ -2801,8 +2820,8 @@ async function initConfirmation() {
         </article>
         <article>
           <span>Waiver</span>
-          <strong>${booking.waiverStatus.replaceAll("_", " ")}</strong>
-          <p>Staff can verify waiver status before your session starts.</p>
+          <strong>${escapeHtml(String(booking.waiverStatus || "not_sent").replaceAll("_", " "))}</strong>
+          <p>${escapeHtml(waiverSummary(booking))}</p>
         </article>
       </section>
       <section class="confirmation-next">
