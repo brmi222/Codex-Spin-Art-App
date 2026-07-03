@@ -4,6 +4,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const { readStore, writeStore, USE_DATABASE } = require("./lib/storeRepository");
+const { sendEmail, staffNotificationEmail } = require("./lib/notifications");
 const {
   authenticate,
   canBootstrap,
@@ -895,7 +896,7 @@ function notificationExists(booking, type, audience) {
   return (booking.notificationLog || []).some(item => item.type === type && item.audience === audience);
 }
 
-function queueNotification(store, booking, { type, audience, subject, to, body }) {
+async function queueNotification(store, booking, { type, audience, subject, to, body, html }) {
   booking.notificationLog = Array.isArray(booking.notificationLog) ? booking.notificationLog : [];
   if (notificationExists(booking, type, audience)) return null;
   const entry = {
@@ -903,20 +904,62 @@ function queueNotification(store, booking, { type, audience, subject, to, body }
     type,
     audience,
     channel: "email",
-    status: "logged",
+    status: "pending",
     to,
     subject,
     body,
     createdAt: new Date().toISOString()
   };
   booking.notificationLog.push(entry);
-  console.log(`[notification:${audience}] ${subject} -> ${to || "not configured"}`);
+
+  try {
+    const result = await sendEmail({ to, subject, text: body, html, idempotencyKey: entry.id });
+    entry.status = result.sent ? "sent" : "skipped";
+    entry.provider = result.provider || "resend";
+    entry.providerMessageId = result.providerMessageId || null;
+    entry.reason = result.reason || "";
+    entry.sentAt = result.sent ? new Date().toISOString() : null;
+  } catch (error) {
+    entry.status = "failed";
+    entry.provider = "resend";
+    entry.error = error.message;
+  }
+
+  console.log(`[notification:${audience}:${entry.status}] ${subject} -> ${to || "not configured"}`);
   return entry;
 }
 
-function queueBookingConfirmedNotifications(store, booking) {
+function absoluteUrl(pathname) {
+  const base = process.env.PUBLIC_APP_URL || process.env.SQUARE_REDIRECT_BASE_URL || "http://localhost:4280";
+  return `${base.replace(/\/$/, "")}${pathname.startsWith("/") ? pathname : `/${pathname}`}`;
+}
+
+function emailEscape(value) {
+  return String(value || "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll("\"", "&quot;")
+    .replaceAll("'", "&#039;");
+}
+
+function bookingEmailHtml({ heading, intro, lines = [], ctaUrl, ctaText = "View booking" }) {
+  return `
+    <div style="font-family:Arial,sans-serif;color:#162033;line-height:1.5;max-width:640px;margin:0 auto;padding:24px;">
+      <h1 style="font-size:32px;line-height:1.05;margin:0 0 12px;color:#162033;">${emailEscape(heading)}</h1>
+      <p style="font-size:16px;margin:0 0 18px;">${emailEscape(intro)}</p>
+      <div style="border:1px solid #e6eaf0;border-radius:8px;padding:16px;margin:18px 0;background:#fbfcfe;">
+        ${lines.map(line => `<p style="margin:0 0 8px;">${line}</p>`).join("")}
+      </div>
+      ${ctaUrl ? `<p><a href="${emailEscape(ctaUrl)}" style="display:inline-block;background:#ff4f12;color:#fff;text-decoration:none;font-weight:700;border-radius:8px;padding:12px 16px;">${emailEscape(ctaText)}</a></p>` : ""}
+      <p style="font-size:13px;color:#667085;margin-top:24px;">Spin Art Raleigh</p>
+    </div>
+  `;
+}
+
+async function queueBookingConfirmedNotifications(store, booking) {
   const business = store.business || {};
-  const confirmationUrl = `/confirmation.html?booking=${encodeURIComponent(booking.id)}`;
+  const confirmationUrl = absoluteUrl(`/confirmation.html?booking=${encodeURIComponent(booking.id)}`);
   const when = new Intl.DateTimeFormat("en-US", {
     weekday: "short",
     month: "short",
@@ -928,7 +971,7 @@ function queueBookingConfirmedNotifications(store, booking) {
     ? `Remaining balance due in store: $${(booking.balanceCents / 100).toFixed(2)}.`
     : "Your reservation is paid in full.";
 
-  queueNotification(store, booking, {
+  await queueNotification(store, booking, {
     type: "booking_confirmed",
     audience: "customer",
     to: booking.customer?.email || "",
@@ -938,13 +981,25 @@ function queueBookingConfirmedNotifications(store, booking) {
       `${balanceLine}`,
       "Please arrive 15 minutes early.",
       `Confirmation: ${confirmationUrl}`
-    ].join("\n")
+    ].join("\n"),
+    html: bookingEmailHtml({
+      heading: "Your booking is confirmed",
+      intro: `Hi ${booking.customer?.name || "there"}, your ${booking.experienceName} booking is confirmed for ${when}.`,
+      lines: [
+        `<strong>Experience:</strong> ${emailEscape(booking.experienceName)}`,
+        `<strong>Guests:</strong> ${emailEscape(booking.guestCount)}`,
+        booking.projectName ? `<strong>Project:</strong> ${emailEscape(booking.projectName)}` : "",
+        `<strong>Payment:</strong> ${emailEscape(balanceLine)}`,
+        "<strong>Arrival:</strong> Please arrive 15 minutes early."
+      ].filter(Boolean),
+      ctaUrl: confirmationUrl
+    })
   });
 
-  queueNotification(store, booking, {
+  await queueNotification(store, booking, {
     type: "booking_confirmed",
     audience: "staff",
-    to: business.email || "",
+    to: staffNotificationEmail(business.email || ""),
     subject: `New booking: ${booking.experienceName} for ${when}`,
     body: [
       `${booking.customer?.name || "Guest"} booked ${booking.experienceName}.`,
@@ -952,11 +1007,24 @@ function queueBookingConfirmedNotifications(store, booking) {
       booking.customer?.phone ? `Phone: ${booking.customer.phone}` : "",
       booking.customer?.email ? `Email: ${booking.customer.email}` : "",
       `Booking: ${booking.id}`
-    ].filter(Boolean).join("\n")
+    ].filter(Boolean).join("\n"),
+    html: bookingEmailHtml({
+      heading: "New booking",
+      intro: `${booking.customer?.name || "Guest"} booked ${booking.experienceName} for ${when}.`,
+      lines: [
+        `<strong>Guests:</strong> ${emailEscape(booking.guestCount)}`,
+        booking.projectName ? `<strong>Project:</strong> ${emailEscape(booking.projectName)}` : "",
+        booking.customer?.phone ? `<strong>Phone:</strong> ${emailEscape(booking.customer.phone)}` : "",
+        booking.customer?.email ? `<strong>Email:</strong> ${emailEscape(booking.customer.email)}` : "",
+        `<strong>Booking:</strong> ${emailEscape(booking.id)}`
+      ].filter(Boolean),
+      ctaUrl: confirmationUrl,
+      ctaText: "View confirmation"
+    })
   });
 }
 
-function markBookingPaymentComplete(store, booking, payment = null) {
+async function markBookingPaymentComplete(store, booking, payment = null) {
   const now = new Date().toISOString();
   if (payment) {
     payment.status = "paid";
@@ -967,7 +1035,7 @@ function markBookingPaymentComplete(store, booking, payment = null) {
   booking.paymentStatus = "paid";
   booking.paidAt = booking.paidAt || now;
   booking.updatedAt = now;
-  queueBookingConfirmedNotifications(store, booking);
+  await queueBookingConfirmedNotifications(store, booking);
 }
 
 async function createCheckoutPayment(store, booking, breakdown, req) {
@@ -1537,7 +1605,7 @@ async function handleApi(req, res, url) {
       booking.paymentIds.push(payment.id);
       store.payments.push(payment);
     } else if (booking.paymentStatus === "paid") {
-      queueBookingConfirmedNotifications(store, booking);
+      await queueBookingConfirmedNotifications(store, booking);
     }
 
     if (discountResult.discount) {
@@ -1581,7 +1649,7 @@ async function handleApi(req, res, url) {
     if (!booking) return sendJson(res, 404, { error: "Booking not found." });
 
     payment.providerPaymentId = `mock_${crypto.randomUUID()}`;
-    markBookingPaymentComplete(store, booking, payment);
+    await markBookingPaymentComplete(store, booking, payment);
 
     await writeStore(store);
     return sendJson(res, 200, { booking, payment: publicPayment(payment) });
@@ -1626,7 +1694,7 @@ async function handleApi(req, res, url) {
         sourceId: payload.sourceId
       });
 
-      markBookingPaymentComplete(store, booking, payment);
+      await markBookingPaymentComplete(store, booking, payment);
 
       await writeStore(store);
       return sendJson(res, 200, { booking, payment: publicPayment(payment) });
