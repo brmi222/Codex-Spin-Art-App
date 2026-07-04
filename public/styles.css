@@ -2460,6 +2460,29 @@ body[data-page="landing"] .faq-item {
   font-weight: 900;
 }
 
+.customer-crm-fields {
+  display: grid;
+  gap: 0.65rem;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.customer-crm-fields label {
+  margin: 0;
+}
+
+.customer-crm-fields textarea {
+  resize: vertical;
+}
+
+.customer-crm-fields button {
+  justify-self: start;
+  color: var(--white);
+  background: var(--ink);
+}
+
 .customer-bookings {
   display: grid;
   gap: 0.55rem;

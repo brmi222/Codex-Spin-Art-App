@@ -1288,12 +1288,28 @@ async function handleApi(req, res, url) {
   if (req.method === "GET" && url.pathname === "/api/admin") {
     return sendJson(res, 200, {
       ...publicStore(store),
+      customers: store.customers || [],
       bookings: store.bookings.sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt)),
       payments: store.payments,
       discounts: store.discounts,
       giftCards: store.giftCards.map(publicGiftCard).sort((a, b) => a.code.localeCompare(b.code)),
       holds: activeHolds(store)
     });
+  }
+
+  if (req.method === "PATCH" && url.pathname.startsWith("/api/admin/customers/")) {
+    const customerId = decodeURIComponent(url.pathname.split("/").pop());
+    const payload = await parseBody(req);
+    const customer = (store.customers || []).find(item => item.id === customerId);
+    if (!customer) return sendJson(res, 404, { error: "Customer not found." });
+
+    if (typeof payload.notes === "string") customer.notes = payload.notes.trim();
+    if (Array.isArray(payload.tags)) {
+      customer.tags = [...new Set(payload.tags.map(tag => String(tag || "").trim()).filter(Boolean))];
+    }
+    customer.updatedAt = new Date().toISOString();
+    await writeStore(store);
+    return sendJson(res, 200, { customer });
   }
 
   if (req.method === "POST" && url.pathname === "/api/admin/media") {

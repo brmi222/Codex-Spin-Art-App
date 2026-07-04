@@ -7,6 +7,7 @@ const state = {
   employeeDiscount: null,
   employeeGiftCard: null,
   adminBookings: [],
+  adminCustomers: [],
   squareCard: null,
   squareCardPaymentId: null
 };
@@ -43,6 +44,7 @@ const escapeHtml = value => String(value || "")
   .replaceAll(">", "&gt;")
   .replaceAll("\"", "&quot;")
   .replaceAll("'", "&#039;");
+const selectorEscape = value => window.CSS?.escape ? CSS.escape(value) : String(value || "").replaceAll("\"", "\\\"");
 
 const heroActionWords = [
   { label: "Pour", color: "#f6c445" },
@@ -1358,6 +1360,8 @@ function hydrateAdminContentFields() {
 
 function normalizeCustomerKey(booking) {
   const customer = booking.customer || {};
+  const customerId = booking.customerId || customer.id;
+  if (customerId) return `id:${customerId}`;
   const email = String(customer.email || "").trim().toLowerCase();
   const phone = String(customer.phone || "").replace(/\D/g, "");
   const name = String(customer.name || "Guest").trim().toLowerCase();
@@ -1507,9 +1511,30 @@ function bindWaiverDetailButtons(root, bookings = []) {
   });
 }
 
-function buildCustomerRecords(bookings = []) {
+function buildCustomerRecords(bookings = [], profiles = []) {
   const customers = new Map();
   const now = Date.now();
+
+  profiles.forEach(profile => {
+    const key = profile.id ? `id:${profile.id}` : normalizeCustomerKey({ customer: profile });
+    customers.set(key, {
+      key,
+      id: profile.id || "",
+      name: profile.name || "Guest",
+      email: profile.email || "",
+      phone: profile.phone || "",
+      address: profile.address || "",
+      notes: profile.notes || "",
+      profileTags: Array.isArray(profile.tags) ? profile.tags : [],
+      bookings: [],
+      totalCents: 0,
+      paidCents: 0,
+      tags: new Set(Array.isArray(profile.tags) ? profile.tags : []),
+      occasions: new Set(),
+      nextBooking: null,
+      lastBooking: null
+    });
+  });
 
   bookings.forEach(booking => {
     const customerInfo = booking.customer || {};
@@ -1517,9 +1542,13 @@ function buildCustomerRecords(bookings = []) {
     if (!customers.has(key)) {
       customers.set(key, {
         key,
+        id: booking.customerId || customerInfo.id || "",
         name: customerInfo.name || "Guest",
         email: customerInfo.email || "",
         phone: customerInfo.phone || "",
+        address: "",
+        notes: "",
+        profileTags: [],
         bookings: [],
         totalCents: 0,
         paidCents: 0,
@@ -1577,7 +1606,7 @@ function renderAdminCustomers() {
   if (!target || !summaryTarget) return;
 
   const search = String(el("customerSearch")?.value || "").trim().toLowerCase();
-  const customers = buildCustomerRecords(state.adminBookings || []);
+  const customers = buildCustomerRecords(state.adminBookings || [], state.adminCustomers || []);
   const filtered = customers.filter(customer => {
     const haystack = [
       customer.name,
@@ -1585,6 +1614,7 @@ function renderAdminCustomers() {
       customer.phone,
       ...customer.tags,
       ...customer.occasions,
+      customer.notes,
       ...customer.bookings.map(booking => `${booking.experienceName || experienceName(booking.experienceId)} ${booking.projectName || ""}`)
     ].join(" ").toLowerCase();
     return !search || haystack.includes(search);
@@ -1624,6 +1654,19 @@ function renderAdminCustomers() {
         <div class="customer-tags">
           ${customer.tags.length ? customer.tags.map(tag => `<span>${escapeHtml(tag)}</span>`).join("") : "<span>No tags yet</span>"}
         </div>
+        <div class="customer-crm-fields">
+          <label>
+            CRM tags
+            <input type="text" data-customer-tags="${escapeAttr(customer.id)}" value="${escapeAttr(customer.profileTags.join(", "))}" placeholder="date night, repeat guest, VIP">
+          </label>
+          <label>
+            Staff notes
+            <textarea rows="3" data-customer-notes="${escapeAttr(customer.id)}" placeholder="Preferences, follow-up notes, accessibility needs, event context">${escapeHtml(customer.notes)}</textarea>
+          </label>
+          ${customer.id
+            ? `<button type="button" data-save-customer="${escapeAttr(customer.id)}">Save customer</button>`
+            : `<small>This profile needs email/phone on a future booking before it can be saved as a CRM record.</small>`}
+        </div>
         <div class="customer-bookings">
           ${customer.bookings.map(booking => `
             <article>
@@ -1642,12 +1685,30 @@ function renderAdminCustomers() {
     </details>
   `).join("") : "<p>No customers match that search.</p>";
   bindWaiverDetailButtons(target, state.adminBookings || []);
+  target.querySelectorAll("[data-save-customer]").forEach(button => {
+    button.addEventListener("click", async () => {
+      const customerId = button.dataset.saveCustomer;
+      const tagsInput = target.querySelector(`[data-customer-tags="${selectorEscape(customerId)}"]`);
+      const notesInput = target.querySelector(`[data-customer-notes="${selectorEscape(customerId)}"]`);
+      button.textContent = "Saving...";
+      const result = await api(`/api/admin/customers/${encodeURIComponent(customerId)}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          tags: String(tagsInput?.value || "").split(",").map(tag => tag.trim()).filter(Boolean),
+          notes: notesInput?.value || ""
+        })
+      });
+      state.adminCustomers = state.adminCustomers.map(customer => customer.id === result.customer.id ? result.customer : customer);
+      renderAdminCustomers();
+    });
+  });
 }
 
 async function loadAdmin() {
   const admin = await api("/api/admin");
   state.config.discounts = admin.discounts || [];
   state.config.giftCards = admin.giftCards || [];
+  state.adminCustomers = admin.customers || [];
   const bookings = admin.bookings;
   const payments = admin.payments || [];
   state.adminBookings = bookings || [];
