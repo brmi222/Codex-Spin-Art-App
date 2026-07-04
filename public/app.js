@@ -1412,6 +1412,101 @@ function waiverDetailRows(booking) {
   }).join("");
 }
 
+function participantWaiverNames(waiver) {
+  if (Array.isArray(waiver.participantNames) && waiver.participantNames.length) return waiver.participantNames;
+  if (Array.isArray(waiver.participants)) return waiver.participants.map(participant => participant.name).filter(Boolean);
+  return [];
+}
+
+function ensureWaiverDialog() {
+  let dialog = el("waiverDetailDialog");
+  if (dialog) return dialog;
+  dialog = document.createElement("dialog");
+  dialog.id = "waiverDetailDialog";
+  dialog.className = "waiver-detail-dialog";
+  dialog.setAttribute("aria-label", "Waiver details");
+  dialog.innerHTML = `
+    <section class="waiver-detail-card">
+      <div class="waiver-detail-header">
+        <div>
+          <p class="eyebrow">Booking waiver</p>
+          <h2 id="waiverDetailTitle">Waiver details</h2>
+        </div>
+        <button type="button" class="employee-modal-close" id="closeWaiverDetail">Close</button>
+      </div>
+      <div id="waiverDetailContent"></div>
+    </section>
+  `;
+  document.body.appendChild(dialog);
+  el("closeWaiverDetail")?.addEventListener("click", () => dialog.close());
+  dialog.addEventListener("click", event => {
+    if (event.target === dialog) dialog.close();
+  });
+  return dialog;
+}
+
+function openWaiverDetail(booking) {
+  const dialog = ensureWaiverDialog();
+  const title = el("waiverDetailTitle");
+  const content = el("waiverDetailContent");
+  const waivers = Array.isArray(booking?.waivers) ? booking.waivers : [];
+  const participants = Array.isArray(booking?.participants) ? booking.participants : [];
+  if (title) title.textContent = booking ? `${booking.customer?.name || "Guest"} | ${booking.experienceName || experienceName(booking.experienceId)}` : "Waiver details";
+  if (!content) return;
+
+  content.innerHTML = booking ? `
+    <div class="waiver-detail-summary">
+      <div><span>Status</span><strong>${escapeHtml(String(booking.waiverStatus || "not_sent").replaceAll("_", " "))}</strong></div>
+      <div><span>Booking</span><strong>${escapeHtml(shortDateTime(booking.startsAt))}</strong></div>
+      <div><span>Participants</span><strong>${participants.length || waivers.reduce((count, waiver) => Math.max(count, participantWaiverNames(waiver).length), 0)}</strong></div>
+      <div><span>Records</span><strong>${waivers.length}</strong></div>
+    </div>
+    ${waivers.length ? waivers.map(waiver => {
+      const names = participantWaiverNames(waiver);
+      const signedAt = waiver.signedAt || waiver.acceptedAt;
+      return `
+        <article class="waiver-record">
+          <header>
+            <div>
+              <strong>${escapeHtml(waiver.signerName || "Signer not captured")}</strong>
+              <span>${escapeHtml(waiver.signerEmail || booking.customer?.email || "No email")} ${waiver.signerPhone || booking.customer?.phone ? `| ${escapeHtml(waiver.signerPhone || booking.customer?.phone)}` : ""}</span>
+            </div>
+            <span class="waiver-version">${escapeHtml(waiver.version || "v1")}</span>
+          </header>
+          <dl class="waiver-facts">
+            <div><dt>Signed</dt><dd>${signedAt ? escapeHtml(shortDateTime(signedAt)) : "Not captured"}</dd></div>
+            <div><dt>Risk terms</dt><dd>${waiver.riskAccepted || waiver.acceptedTerms ? "Accepted" : "Not accepted"}</dd></div>
+            <div><dt>Photo release</dt><dd>${waiver.photoReleaseAccepted || waiver.photoRelease ? "Accepted" : "Declined / not selected"}</dd></div>
+            <div><dt>Type</dt><dd>${escapeHtml(waiver.type || "Customer waiver")}</dd></div>
+          </dl>
+          <div class="waiver-participants">
+            <span>Participants covered</span>
+            ${names.length ? `<ul>${names.map(name => `<li>${escapeHtml(name)}</li>`).join("")}</ul>` : "<p>No participant names recorded.</p>"}
+          </div>
+        </article>
+      `;
+    }).join("") : `
+      <article class="waiver-record">
+        <strong>No waiver record attached</strong>
+        <p>This booking has waiver status "${escapeHtml(String(booking.waiverStatus || "not_sent").replaceAll("_", " "))}", but no detailed waiver submission is attached yet.</p>
+      </article>
+    `}
+  ` : "<p>No booking selected.</p>";
+
+  if (typeof dialog.showModal === "function") dialog.showModal();
+  else dialog.setAttribute("open", "");
+}
+
+function bindWaiverDetailButtons(root, bookings = []) {
+  if (!root) return;
+  root.querySelectorAll("[data-waiver-booking]").forEach(button => {
+    button.addEventListener("click", () => {
+      const booking = bookings.find(item => item.id === button.dataset.waiverBooking);
+      if (booking) openWaiverDetail(booking);
+    });
+  });
+}
+
 function buildCustomerRecords(bookings = []) {
   const customers = new Map();
   const now = Date.now();
@@ -1536,6 +1631,7 @@ function renderAdminCustomers() {
               <span>${shortDateTime(booking.startsAt)} | ${booking.guestCount} guest${Number(booking.guestCount || 0) === 1 ? "" : "s"} | ${escapeHtml((booking.status || "").replaceAll("_", " "))}</span>
               <small>${booking.projectName ? `Project: ${escapeHtml(booking.projectName)} | ` : ""}${booking.occasion ? `Occasion: ${escapeHtml(occasionLabel(booking.occasion))} | ` : ""}Balance: ${dollars(booking.balanceCents || 0)}</small>
               <small>Waiver: ${escapeHtml(waiverSummary(booking))}</small>
+              <button type="button" class="waiver-detail-button" data-waiver-booking="${booking.id}">View waiver</button>
               ${Array.isArray(booking.waivers) && booking.waivers.length
                 ? `<div class="customer-waiver-list">${waiverDetailRows(booking)}</div>`
                 : ""}
@@ -1545,6 +1641,7 @@ function renderAdminCustomers() {
       </div>
     </details>
   `).join("") : "<p>No customers match that search.</p>";
+  bindWaiverDetailButtons(target, state.adminBookings || []);
 }
 
 async function loadAdmin() {
@@ -1592,6 +1689,7 @@ async function loadAdmin() {
       <div class="booking-actions">
         <button type="button" data-booking="${booking.id}" data-status="checked_in">Check in</button>
         <button type="button" data-booking="${booking.id}" data-waiver="signed">Mark waiver signed</button>
+        <button type="button" data-waiver-booking="${booking.id}">View waiver</button>
         <button type="button" data-booking="${booking.id}" data-status="cancelled">Cancel</button>
       </div>
     </article>
@@ -1609,10 +1707,12 @@ async function loadAdmin() {
       await loadAdmin();
     });
   });
+  bindWaiverDetailButtons(target, bookings);
   renderDiscountAdmin();
   renderGiftCardAdmin();
   renderChoiceGameAdmin();
   renderAdminCustomers();
+  bindWaiverDetailButtons(el("adminCustomers"), state.adminBookings || []);
 }
 
 function hydrateDiscountForm() {
@@ -2439,6 +2539,7 @@ function renderEmployeeDetail(date, row, resource, cell) {
           <p>Payment: ${(booking.paymentStatus || booking.status).replaceAll("_", " ")} | Waiver: ${waiverSummary(booking)}</p>
           <div class="employee-booking-actions">
             <button type="button" data-employee-detail="${booking.id}">View details</button>
+            <button type="button" data-waiver-booking="${booking.id}">View waiver</button>
             ${statusActions(booking)}
             ${needsPayment(booking)
               ? `<button type="button" data-employee-payment="${booking.id}">Take payment</button>`
@@ -2458,6 +2559,7 @@ function renderEmployeeDetail(date, row, resource, cell) {
       if (booking) renderEmployeeBookingDetail(date, row, resource, cell, booking);
     });
   });
+  bindWaiverDetailButtons(target, cell.bookings);
 
   target.querySelectorAll("[data-employee-status]").forEach(button => {
     button.addEventListener("click", async () => {
@@ -2571,6 +2673,7 @@ function renderEmployeeBookingDetail(date, row, resource, cell, booking) {
       ${booking.waiverStatus !== "signed"
         ? `<button type="button" data-employee-waiver="${booking.id}">Mark waiver signed</button>`
         : `<span>Waiver signed</span>`}
+      <button type="button" data-waiver-booking="${booking.id}">View waiver</button>
     </div>
 
     <section class="employee-notes-card">
@@ -2586,6 +2689,7 @@ function renderEmployeeBookingDetail(date, row, resource, cell, booking) {
   `;
 
   el("employeeBackToSlot")?.addEventListener("click", () => renderEmployeeDetail(date, row, resource, cell));
+  bindWaiverDetailButtons(target, [booking]);
   target.querySelectorAll("[data-employee-status]").forEach(button => {
     button.addEventListener("click", async () => {
       const result = await api(`/api/bookings/${button.dataset.employeeStatus}`, {
