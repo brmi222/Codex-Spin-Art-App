@@ -1394,6 +1394,24 @@ function waiverSummary(booking) {
   ].filter(Boolean).join(" | ");
 }
 
+function waiverDetailRows(booking) {
+  const waivers = Array.isArray(booking.waivers) ? booking.waivers : [];
+  return waivers.map(waiver => {
+    const participantNames = Array.isArray(waiver.participantNames) && waiver.participantNames.length
+      ? waiver.participantNames
+      : Array.isArray(waiver.participants)
+        ? waiver.participants.map(participant => participant.name).filter(Boolean)
+        : [];
+    const signedAt = waiver.signedAt || waiver.acceptedAt;
+    return `
+      <div class="customer-waiver-row">
+        <strong>${escapeHtml(waiver.signerName || "Signer not captured")}</strong>
+        <span>${participantNames.length ? `${participantNames.map(escapeHtml).join(", ")}` : "No participant names"}${signedAt ? ` | ${shortDateTime(signedAt)}` : ""}</span>
+      </div>
+    `;
+  }).join("");
+}
+
 function buildCustomerRecords(bookings = []) {
   const customers = new Map();
   const now = Date.now();
@@ -1432,6 +1450,8 @@ function buildCustomerRecords(bookings = []) {
     if (booking.discount) customer.tags.add("Discount");
     if (booking.status === "no_show") customer.tags.add("No-show");
     if (booking.paymentStatus && booking.paymentStatus !== "paid") customer.tags.add("Balance");
+    if (Array.isArray(booking.waivers) && booking.waivers.length) customer.tags.add("Waiver on file");
+    else if (booking.waiverStatus && booking.waiverStatus !== "not_sent") customer.tags.add("Waiver needs review");
 
     const startsAt = new Date(booking.startsAt).getTime();
     if (startsAt >= now && (!customer.nextBooking || startsAt < new Date(customer.nextBooking.startsAt).getTime())) {
@@ -1478,11 +1498,13 @@ function renderAdminCustomers() {
   const repeatCustomers = customers.filter(customer => customer.bookings.length > 1).length;
   const upcomingCustomers = customers.filter(customer => customer.nextBooking).length;
   const balanceCustomers = customers.filter(customer => customer.tags.includes("Balance")).length;
+  const waiverCustomers = customers.filter(customer => customer.tags.includes("Waiver on file")).length;
   summaryTarget.innerHTML = `
     <div class="customer-summary"><strong>${customers.length}</strong><span>Total customers</span></div>
     <div class="customer-summary"><strong>${repeatCustomers}</strong><span>Repeat guests</span></div>
     <div class="customer-summary"><strong>${upcomingCustomers}</strong><span>Upcoming visits</span></div>
     <div class="customer-summary"><strong>${balanceCustomers}</strong><span>Open balances</span></div>
+    <div class="customer-summary"><strong>${waiverCustomers}</strong><span>With waivers</span></div>
   `;
 
   target.innerHTML = filtered.length ? filtered.map(customer => `
@@ -1513,6 +1535,10 @@ function renderAdminCustomers() {
               <strong>${escapeHtml(booking.experienceName || experienceName(booking.experienceId))}</strong>
               <span>${shortDateTime(booking.startsAt)} | ${booking.guestCount} guest${Number(booking.guestCount || 0) === 1 ? "" : "s"} | ${escapeHtml((booking.status || "").replaceAll("_", " "))}</span>
               <small>${booking.projectName ? `Project: ${escapeHtml(booking.projectName)} | ` : ""}${booking.occasion ? `Occasion: ${escapeHtml(occasionLabel(booking.occasion))} | ` : ""}Balance: ${dollars(booking.balanceCents || 0)}</small>
+              <small>Waiver: ${escapeHtml(waiverSummary(booking))}</small>
+              ${Array.isArray(booking.waivers) && booking.waivers.length
+                ? `<div class="customer-waiver-list">${waiverDetailRows(booking)}</div>`
+                : ""}
             </article>
           `).join("")}
         </div>

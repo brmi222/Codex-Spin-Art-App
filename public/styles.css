@@ -2472,6 +2472,30 @@ body[data-page="landing"] .faq-item {
   background: #fff;
 }
 
+.customer-waiver-list {
+  display: grid;
+  gap: 0.4rem;
+  margin-top: 0.55rem;
+  padding-top: 0.55rem;
+  border-top: 1px solid var(--line);
+}
+
+.customer-waiver-row {
+  padding: 0.55rem;
+  border-radius: 8px;
+  background: #f2fbfb;
+}
+
+.customer-waiver-row strong {
+  color: #0b6c75;
+  font-size: 0.9rem;
+}
+
+.customer-waiver-row span {
+  color: #4f5d75;
+  font-size: 0.8rem;
+}
+
 .employee-page {
   min-height: calc(100vh - 74px);
   padding: clamp(1.25rem, 3vw, 2rem);
