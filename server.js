@@ -40,6 +40,30 @@ const SQUARE_ENVIRONMENT = process.env.SQUARE_ENVIRONMENT || "sandbox";
 const SQUARE_WEBHOOK_SIGNATURE_KEY = process.env.SQUARE_WEBHOOK_SIGNATURE_KEY || "";
 const DEFAULT_TAX_RATE_BPS = 725;
 const APPOINTMENT_MINUTES = 60;
+const configuredReminderIntervalMs = Number(process.env.REMINDER_INTERVAL_MS);
+const REMINDER_INTERVAL_MS = Number.isFinite(configuredReminderIntervalMs) && configuredReminderIntervalMs > 0
+  ? configuredReminderIntervalMs
+  : 15 * 60 * 1000;
+const REMINDER_AUTOMATION_DISABLED = process.env.DISABLE_REMINDER_AUTOMATION === "true";
+const HOUR_MS = 60 * 60 * 1000;
+const BOOKING_REMINDERS = [
+  {
+    type: "booking_reminder_24h",
+    label: "24-hour reminder",
+    maxMs: 24 * HOUR_MS,
+    minMs: 2 * HOUR_MS,
+    subject: "Reminder: your Spin Art Raleigh booking is coming up",
+    heading: "Your booking is coming up"
+  },
+  {
+    type: "booking_reminder_2h",
+    label: "2-hour reminder",
+    maxMs: 2 * HOUR_MS,
+    minMs: 0,
+    subject: "Reminder: your Spin Art Raleigh booking starts soon",
+    heading: "Your booking starts soon"
+  }
+];
 
 const contentTypes = {
   ".html": "text/html; charset=utf-8",
@@ -1214,6 +1238,130 @@ async function queueBookingConfirmedNotifications(store, booking) {
   });
 }
 
+function reminderEmailBusiness(store) {
+  const business = store.business || {};
+  return {
+    ...business,
+    email: business.email && !String(business.email).endsWith(".example") ? business.email : "info@spincary.com",
+    address: business.address && business.address !== "Raleigh, NC" ? business.address : "8204 Tryon Woods Dr #116, Cary, NC",
+    logoUrl: store.site?.hero?.logoUrl || "/assets/spin-art-logo.png"
+  };
+}
+
+function bookingCanReceiveReminder(booking) {
+  const status = String(booking.status || "").toLowerCase();
+  const paymentStatus = String(booking.paymentStatus || "").toLowerCase();
+  if (["cancelled", "canceled", "no_show", "completed", "failed", "draft"].includes(status)) return false;
+  if (!booking.startsAt || !booking.customer?.email) return false;
+  return ["paid", "confirmed", "checked_in"].includes(status) || paymentStatus === "paid";
+}
+
+function dueBookingReminders(booking, nowMs = Date.now()) {
+  if (!bookingCanReceiveReminder(booking)) return [];
+  const startsAtMs = new Date(booking.startsAt).getTime();
+  if (!Number.isFinite(startsAtMs)) return [];
+  const timeUntilMs = startsAtMs - nowMs;
+  if (timeUntilMs <= 0) return [];
+  return BOOKING_REMINDERS.filter(reminder => {
+    if (notificationExists(booking, reminder.type, "customer")) return false;
+    return timeUntilMs <= reminder.maxMs && timeUntilMs > reminder.minMs;
+  });
+}
+
+async function queueBookingReminderNotification(store, booking, reminder) {
+  const emailBusiness = reminderEmailBusiness(store);
+  const confirmationUrl = absoluteUrl(`/confirmation.html?booking=${encodeURIComponent(booking.id)}`);
+  const calendarUrl = absoluteUrl(`/api/bookings/${encodeURIComponent(booking.id)}/calendar.ics`);
+  const when = emailDateTime(booking.startsAt);
+  const timeRange = `${emailTime(booking.startsAt)}-${emailTime(booking.endsAt)}`;
+  const balanceLine = Number(booking.balanceCents || 0) > 0
+    ? `${emailMoney(booking.balanceCents)} remaining balance can be paid in store.`
+    : "Your reservation is paid in full.";
+  const rows = [
+    { label: "Experience", value: booking.experienceName },
+    { label: "When", value: `${when} (${timeRange})` },
+    { label: "Guests", value: `${booking.guestCount} guest${booking.guestCount === 1 ? "" : "s"}` },
+    booking.projectName ? { label: "Project", value: booking.projectName } : null,
+    booking.occasion ? { label: "Occasion", value: booking.occasion } : null,
+    { label: "Payment", value: balanceLine },
+    { label: "Waiver", value: bookingWaiverEmailLine(booking) },
+    { label: "Booking ID", value: booking.id }
+  ].filter(Boolean);
+  const intro = `Hi ${booking.customer?.name || "there"}, this is your ${reminder.label} for ${booking.experienceName} at Spin Art Raleigh.`;
+  const sections = [
+    {
+      title: "Before you arrive",
+      body: "Please arrive 15 minutes early so staff can check you in, confirm waivers, and help everyone suit up. Wear clothes and shoes that can handle a little paint."
+    },
+    {
+      title: "Need to change plans?",
+      tone: "warm",
+      body: store.policies?.cancellation || "Reservation fees and experience purchases are non-refundable. Booking Insurance allows up to two date/time changes before the reservation time and remains valid for 6 months."
+    }
+  ];
+
+  return queueNotification(store, booking, {
+    type: reminder.type,
+    audience: "customer",
+    to: booking.customer?.email || "",
+    subject: reminder.subject,
+    body: bookingEmailText({
+      heading: reminder.heading,
+      intro,
+      rows,
+      sections,
+      ctaUrl: confirmationUrl
+    }),
+    html: brandedEmailHtml({
+      business: emailBusiness,
+      preheader: `${booking.experienceName} is coming up ${when}.`,
+      eyebrow: reminder.label,
+      heading: reminder.heading,
+      intro,
+      rows,
+      sections,
+      ctaUrl: confirmationUrl,
+      ctaText: "View booking",
+      secondaryCtaUrl: calendarUrl,
+      secondaryCtaText: "Add to calendar"
+    })
+  });
+}
+
+async function processReminderQueue() {
+  const store = await readStore();
+  await cleanupHolds(store);
+  let notificationCount = 0;
+
+  for (const booking of store.bookings || []) {
+    const reminders = dueBookingReminders(booking);
+    for (const reminder of reminders) {
+      const entry = await queueBookingReminderNotification(store, booking, reminder);
+      if (entry) notificationCount += 1;
+    }
+  }
+
+  if (notificationCount) {
+    await writeStore(store);
+    console.log(`[reminders] processed ${notificationCount} reminder notification${notificationCount === 1 ? "" : "s"}`);
+  }
+}
+
+let reminderTimer = null;
+
+function startReminderAutomation() {
+  if (REMINDER_AUTOMATION_DISABLED || reminderTimer) return;
+  processReminderQueue().catch(error => {
+    console.error("[reminders] initial run failed", error);
+  });
+  reminderTimer = setInterval(() => {
+    processReminderQueue().catch(error => {
+      console.error("[reminders] run failed", error);
+    });
+  }, REMINDER_INTERVAL_MS);
+  if (typeof reminderTimer.unref === "function") reminderTimer.unref();
+}
+
 async function markBookingPaymentComplete(store, booking, payment = null) {
   const now = new Date().toISOString();
   if (payment) {
@@ -2089,4 +2237,5 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, () => {
   console.log(`Spin Art Booking running at http://localhost:${PORT}`);
+  startReminderAutomation();
 });
