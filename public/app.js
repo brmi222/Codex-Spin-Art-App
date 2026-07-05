@@ -1341,12 +1341,101 @@ async function initSquareCheckout(payment, booking) {
   }
 }
 
+function dateInputValue(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function localDateFromInput(value) {
+  const [year, month, day] = String(value || "").split("-").map(Number);
+  if (!year || !month || !day) return null;
+  return new Date(year, month - 1, day);
+}
+
+function addCalendarDays(date, days) {
+  const next = new Date(date);
+  next.setDate(next.getDate() + days);
+  return next;
+}
+
+function calendarMonthLabel(startDate, endDate) {
+  const monthFormatter = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric" });
+  const startLabel = monthFormatter.format(startDate);
+  const endLabel = monthFormatter.format(endDate);
+  return startLabel === endLabel ? startLabel : `${startLabel} - ${endLabel}`;
+}
+
+function renderBookingCalendar() {
+  const calendar = el("bookingCalendar");
+  const dateInput = el("dateInput");
+  if (!calendar || !dateInput) return;
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const selectedDate = localDateFromInput(dateInput.value) || addCalendarDays(today, 1);
+  selectedDate.setHours(0, 0, 0, 0);
+  const earliestStart = new Date(Math.min(today.getTime(), selectedDate.getTime()));
+  const startDate = state.bookingCalendarStart
+    ? localDateFromInput(state.bookingCalendarStart) || earliestStart
+    : addCalendarDays(selectedDate, -selectedDate.getDay());
+  startDate.setHours(0, 0, 0, 0);
+  if (startDate < today) startDate.setTime(today.getTime());
+  const endDate = addCalendarDays(startDate, 13);
+  const selectedValue = dateInputValue(selectedDate);
+  const weekdayFormatter = new Intl.DateTimeFormat("en-US", { weekday: "short" });
+  const monthFormatter = new Intl.DateTimeFormat("en-US", { month: "short" });
+
+  calendar.innerHTML = `
+    <div class="mini-calendar-header">
+      <button type="button" data-calendar-move="-14" aria-label="Show previous dates">&lsaquo;</button>
+      <strong>${calendarMonthLabel(startDate, endDate)}</strong>
+      <button type="button" data-calendar-move="14" aria-label="Show later dates">&rsaquo;</button>
+    </div>
+    <div class="mini-calendar-grid">
+      ${Array.from({ length: 14 }, (_, index) => {
+        const day = addCalendarDays(startDate, index);
+        const value = dateInputValue(day);
+        const isSelected = value === selectedValue;
+        const isToday = value === dateInputValue(today);
+        return `
+          <button type="button" class="mini-calendar-day${isSelected ? " active" : ""}" data-booking-date="${value}" aria-pressed="${isSelected}">
+            <span>${weekdayFormatter.format(day)}</span>
+            <strong>${day.getDate()}</strong>
+            <small>${isToday ? "Today" : monthFormatter.format(day)}</small>
+          </button>
+        `;
+      }).join("")}
+    </div>
+  `;
+
+  calendar.querySelectorAll("[data-calendar-move]").forEach(button => {
+    button.addEventListener("click", () => {
+      const nextStart = addCalendarDays(startDate, Number(button.dataset.calendarMove || 0));
+      if (nextStart < today) nextStart.setTime(today.getTime());
+      state.bookingCalendarStart = dateInputValue(nextStart);
+      renderBookingCalendar();
+    });
+  });
+
+  calendar.querySelectorAll("[data-booking-date]").forEach(button => {
+    button.addEventListener("click", async () => {
+      dateInput.value = button.dataset.bookingDate;
+      renderBookingCalendar();
+      await loadAvailability();
+    });
+  });
+}
+
 function setDefaultDate() {
   const dateInput = el("dateInput");
   if (!dateInput) return;
   const date = new Date();
   date.setDate(date.getDate() + 1);
-  dateInput.value = date.toISOString().slice(0, 10);
+  dateInput.value = dateInputValue(date);
+  state.bookingCalendarStart = "";
+  renderBookingCalendar();
 }
 
 function hydrateAdminContentFields() {

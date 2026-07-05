@@ -57,10 +57,11 @@
           <div class="choice-reward-banner" id="choiceRewardBanner" hidden></div>
 
           <div class="field-grid">
-            <label>
+            <div class="calendar-field">
               Date
-              <input type="date" id="dateInput" required>
-            </label>
+              <input type="hidden" id="dateInput" required>
+              <div class="mini-calendar" id="bookingCalendar" aria-label="Choose booking date"></div>
+            </div>
             <label>
               Time
               <select id="timeInput" required></select>

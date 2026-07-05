@@ -1107,6 +1107,7 @@ p {
 }
 
 label,
+.calendar-field,
 fieldset {
   display: grid;
   gap: 0.45rem;
@@ -1136,6 +1137,89 @@ textarea {
   padding: 0.7rem 0.78rem;
   color: var(--ink);
   background: var(--white);
+}
+
+.calendar-field {
+  grid-column: 1 / -1;
+}
+
+.mini-calendar {
+  border: 1px solid #cbd3df;
+  border-radius: 8px;
+  padding: 0.75rem;
+  background: linear-gradient(180deg, #ffffff, #f8fafc);
+}
+
+.mini-calendar-header {
+  display: grid;
+  grid-template-columns: 40px 1fr 40px;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.6rem;
+}
+
+.mini-calendar-header strong {
+  color: var(--ink);
+  font-size: 1rem;
+  text-align: center;
+}
+
+.mini-calendar-header button {
+  min-height: 38px;
+  border-radius: 8px;
+  padding: 0;
+  color: var(--ink);
+  background: #eef2f8;
+  border: 1px solid #d7deea;
+  box-shadow: none;
+  font-size: 1.35rem;
+}
+
+.mini-calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+
+.mini-calendar-day {
+  min-height: 78px;
+  border: 1px solid #d7deea;
+  border-radius: 8px;
+  padding: 0.5rem 0.35rem;
+  color: var(--ink);
+  background: #ffffff;
+  box-shadow: none;
+  text-align: center;
+}
+
+.mini-calendar-day:hover {
+  color: var(--ink);
+  background: #eefcfc;
+  border-color: #8fe8ea;
+}
+
+.mini-calendar-day.active {
+  color: var(--white);
+  background: var(--orange);
+  border-color: var(--orange);
+  box-shadow: 0 12px 24px rgba(255, 79, 18, 0.2);
+}
+
+.mini-calendar-day span,
+.mini-calendar-day small {
+  display: block;
+  color: inherit;
+  opacity: 0.82;
+  font-size: 0.72rem;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.mini-calendar-day strong {
+  display: block;
+  margin: 0.16rem 0;
+  font-size: 1.35rem;
+  line-height: 1;
 }
 
 textarea {
@@ -3352,6 +3436,23 @@ body[data-page="landing"] .faq-item {
   .addon-list,
   .participant-row {
     grid-template-columns: 1fr;
+  }
+
+  .mini-calendar {
+    padding: 0.55rem;
+  }
+
+  .mini-calendar-grid {
+    gap: 0.28rem;
+  }
+
+  .mini-calendar-day {
+    min-height: 68px;
+    padding: 0.42rem 0.2rem;
+  }
+
+  .mini-calendar-day strong {
+    font-size: 1.1rem;
   }
 
   .experience-option {
