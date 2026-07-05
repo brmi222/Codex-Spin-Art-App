@@ -952,6 +952,7 @@ async function queueNotification(store, booking, { type, audience, subject, to, 
 
 function absoluteUrl(pathname) {
   const base = process.env.PUBLIC_APP_URL || process.env.SQUARE_REDIRECT_BASE_URL || "http://localhost:4280";
+  if (/^https?:\/\//i.test(String(pathname || ""))) return pathname;
   return `${base.replace(/\/$/, "")}${pathname.startsWith("/") ? pathname : `/${pathname}`}`;
 }
 
@@ -962,6 +963,123 @@ function emailEscape(value) {
     .replaceAll(">", "&gt;")
     .replaceAll("\"", "&quot;")
     .replaceAll("'", "&#039;");
+}
+
+function emailMoney(cents) {
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: Number(cents || 0) % 100 === 0 ? 0 : 2,
+    maximumFractionDigits: Number(cents || 0) % 100 === 0 ? 0 : 2
+  }).format((Number(cents) || 0) / 100);
+}
+
+function emailDateTime(iso) {
+  return new Intl.DateTimeFormat("en-US", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZoneName: "short"
+  }).format(new Date(iso));
+}
+
+function emailTime(iso) {
+  return new Intl.DateTimeFormat("en-US", {
+    hour: "numeric",
+    minute: "2-digit"
+  }).format(new Date(iso));
+}
+
+function bookingWaiverEmailLine(booking) {
+  const waivers = Array.isArray(booking.waivers) ? booking.waivers : [];
+  if (waivers.length) return `${waivers.length} waiver record${waivers.length === 1 ? "" : "s"} attached`;
+  return String(booking.waiverStatus || "not_sent").replaceAll("_", " ");
+}
+
+function emailDetailRows(rows = []) {
+  return rows.filter(row => row && row.value !== undefined && row.value !== null && row.value !== "").map(row => `
+    <tr>
+      <td style="padding:10px 12px;border-bottom:1px solid #e8edf5;color:#667085;font-size:13px;font-weight:800;text-transform:uppercase;vertical-align:top;width:38%;">${emailEscape(row.label)}</td>
+      <td style="padding:10px 12px;border-bottom:1px solid #e8edf5;color:#1d2433;font-size:15px;font-weight:800;vertical-align:top;">${row.html ? row.value : emailEscape(row.value)}</td>
+    </tr>
+  `).join("");
+}
+
+function brandedEmailHtml({ business = {}, preheader = "", eyebrow = "Spin Art Raleigh", heading, intro, rows = [], sections = [], ctaUrl, ctaText = "View booking", secondaryCtaUrl, secondaryCtaText }) {
+  const logoUrl = absoluteUrl(business.logoUrl || "/assets/spin-art-logo.png");
+  return `<!doctype html>
+  <html>
+    <body style="margin:0;padding:0;background:#071525;font-family:Arial,Helvetica,sans-serif;color:#1d2433;">
+      <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">${emailEscape(preheader || intro || heading)}</div>
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#071525;padding:28px 12px;">
+        <tr>
+          <td align="center">
+            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:680px;background:#ffffff;border-radius:14px;overflow:hidden;">
+              <tr>
+                <td style="background:#111b2d;padding:18px 22px;">
+                  <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+                    <tr>
+                      <td style="vertical-align:middle;">
+                        <img src="${emailEscape(logoUrl)}" alt="Spin Art Raleigh" width="58" height="58" style="display:block;border-radius:10px;background:#fff;">
+                      </td>
+                      <td style="vertical-align:middle;padding-left:14px;color:#fff;">
+                        <div style="font-size:18px;font-weight:900;">${emailEscape(business.name || "Spin Art Raleigh")}</div>
+                        <div style="font-size:12px;font-weight:800;color:#8fe8ea;text-transform:uppercase;letter-spacing:0.04em;">${emailEscape(eyebrow)}</div>
+                      </td>
+                    </tr>
+                  </table>
+                </td>
+              </tr>
+              <tr>
+                <td style="padding:28px 24px 8px;">
+                  <h1 style="margin:0 0 12px;font-size:34px;line-height:1.05;color:#1d2433;font-weight:950;">${emailEscape(heading)}</h1>
+                  <p style="margin:0 0 18px;font-size:16px;line-height:1.55;color:#344158;">${emailEscape(intro)}</p>
+                  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border:1px solid #e8edf5;border-radius:10px;overflow:hidden;background:#fbfcfe;">
+                    ${emailDetailRows(rows)}
+                  </table>
+                  ${sections.map(section => `
+                    <div style="margin-top:18px;padding:16px;border-radius:10px;background:${section.tone === "warm" ? "#fff4ee" : "#eefcfc"};border:1px solid ${section.tone === "warm" ? "#ffd4c2" : "#b8eef0"};">
+                      <div style="margin-bottom:6px;color:${section.tone === "warm" ? "#c13d0c" : "#0b6c75"};font-size:13px;font-weight:900;text-transform:uppercase;">${emailEscape(section.title)}</div>
+                      <div style="color:#344158;font-size:15px;line-height:1.5;">${section.html || emailEscape(section.body || "")}</div>
+                    </div>
+                  `).join("")}
+                  ${ctaUrl ? `
+                    <p style="margin:22px 0 4px;">
+                      <a href="${emailEscape(ctaUrl)}" style="display:inline-block;background:#ff4f12;color:#fff;text-decoration:none;font-weight:900;border-radius:8px;padding:13px 18px;">${emailEscape(ctaText)}</a>
+                      ${secondaryCtaUrl ? `<a href="${emailEscape(secondaryCtaUrl)}" style="display:inline-block;margin-left:8px;color:#0b6c75;text-decoration:none;font-weight:900;">${emailEscape(secondaryCtaText || "Open link")}</a>` : ""}
+                    </p>
+                  ` : ""}
+                </td>
+              </tr>
+              <tr>
+                <td style="padding:18px 24px 24px;color:#667085;font-size:13px;line-height:1.45;">
+                  <strong style="color:#1d2433;">${emailEscape(business.name || "Spin Art Raleigh")}</strong><br>
+                  ${emailEscape(business.address || "8204 Tryon Woods Dr #116, Cary, NC")}<br>
+                  ${business.phone ? `${emailEscape(business.phone)}<br>` : ""}
+                  ${business.email ? emailEscape(business.email) : ""}
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+      </table>
+    </body>
+  </html>`;
+}
+
+function bookingEmailText({ heading, intro, rows = [], sections = [], ctaUrl }) {
+  return [
+    heading,
+    "",
+    intro,
+    "",
+    ...rows.filter(row => row?.value).map(row => `${row.label}: ${String(row.value).replace(/<[^>]+>/g, "")}`),
+    "",
+    ...sections.map(section => `${section.title}: ${String(section.body || section.html || "").replace(/<[^>]+>/g, "")}`),
+    ctaUrl ? `View booking: ${ctaUrl}` : ""
+  ].filter(Boolean).join("\n");
 }
 
 function bookingEmailHtml({ heading, intro, lines = [], ctaUrl, ctaText = "View booking" }) {
@@ -980,67 +1098,118 @@ function bookingEmailHtml({ heading, intro, lines = [], ctaUrl, ctaText = "View 
 
 async function queueBookingConfirmedNotifications(store, booking) {
   const business = store.business || {};
+  const emailBusiness = {
+    ...business,
+    email: business.email && !String(business.email).endsWith(".example") ? business.email : "info@spincary.com",
+    address: business.address && business.address !== "Raleigh, NC" ? business.address : "8204 Tryon Woods Dr #116, Cary, NC",
+    logoUrl: store.site?.hero?.logoUrl || "/assets/spin-art-logo.png"
+  };
   const confirmationUrl = absoluteUrl(`/confirmation.html?booking=${encodeURIComponent(booking.id)}`);
-  const when = new Intl.DateTimeFormat("en-US", {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit"
-  }).format(new Date(booking.startsAt));
+  const calendarUrl = absoluteUrl(`/api/bookings/${encodeURIComponent(booking.id)}/calendar.ics`);
+  const adminUrl = absoluteUrl("/admin.html");
+  const when = emailDateTime(booking.startsAt);
+  const timeRange = `${emailTime(booking.startsAt)}-${emailTime(booking.endsAt)}`;
   const balanceLine = Number(booking.balanceCents || 0) > 0
-    ? `Remaining balance due in store: $${(booking.balanceCents / 100).toFixed(2)}.`
+    ? `${emailMoney(booking.balanceCents)} remaining balance due in store.`
     : "Your reservation is paid in full.";
+  const arrivalLine = "Please arrive 15 minutes early so staff can check you in, review waivers, and help everyone suit up.";
+  const cancellationLine = store.policies?.cancellation || "Reservation fees and experience purchases are non-refundable.";
+  const customerRows = [
+    { label: "Experience", value: booking.experienceName },
+    { label: "When", value: `${when} (${timeRange})` },
+    { label: "Guests", value: `${booking.guestCount} guest${booking.guestCount === 1 ? "" : "s"}` },
+    booking.projectName ? { label: "Project", value: booking.projectName } : null,
+    booking.occasion ? { label: "Occasion", value: booking.occasion } : null,
+    { label: "Payment", value: balanceLine },
+    { label: "Waiver", value: bookingWaiverEmailLine(booking) },
+    { label: "Booking ID", value: booking.id }
+  ].filter(Boolean);
+  const customerSections = [
+    {
+      title: "Before you arrive",
+      body: `${arrivalLine} Wear clothes and shoes that can handle a little paint.`
+    },
+    {
+      title: "Policy",
+      tone: "warm",
+      body: cancellationLine
+    }
+  ];
+  const customerIntro = `Hi ${booking.customer?.name || "there"}, your ${booking.experienceName} booking is confirmed for ${when}.`;
 
   await queueNotification(store, booking, {
     type: "booking_confirmed",
     audience: "customer",
     to: booking.customer?.email || "",
-    subject: `${business.name || "Spin Art Raleigh"} booking confirmed`,
-    body: [
-      `Hi ${booking.customer?.name || "there"}, your ${booking.experienceName} booking is confirmed for ${when}.`,
-      `${balanceLine}`,
-      "Please arrive 15 minutes early.",
-      `Confirmation: ${confirmationUrl}`
-    ].join("\n"),
-    html: bookingEmailHtml({
+    subject: `Confirmed: ${booking.experienceName} at Spin Art Raleigh`,
+    body: bookingEmailText({
       heading: "Your booking is confirmed",
-      intro: `Hi ${booking.customer?.name || "there"}, your ${booking.experienceName} booking is confirmed for ${when}.`,
-      lines: [
-        `<strong>Experience:</strong> ${emailEscape(booking.experienceName)}`,
-        `<strong>Guests:</strong> ${emailEscape(booking.guestCount)}`,
-        booking.projectName ? `<strong>Project:</strong> ${emailEscape(booking.projectName)}` : "",
-        `<strong>Payment:</strong> ${emailEscape(balanceLine)}`,
-        "<strong>Arrival:</strong> Please arrive 15 minutes early."
-      ].filter(Boolean),
+      intro: customerIntro,
+      rows: customerRows,
+      sections: customerSections,
       ctaUrl: confirmationUrl
+    }),
+    html: brandedEmailHtml({
+      business: emailBusiness,
+      preheader: `${booking.experienceName} is confirmed for ${when}.`,
+      eyebrow: "Booking confirmed",
+      heading: "Your booking is confirmed",
+      intro: customerIntro,
+      rows: customerRows,
+      sections: customerSections,
+      ctaUrl: confirmationUrl,
+      ctaText: "View confirmation",
+      secondaryCtaUrl: calendarUrl,
+      secondaryCtaText: "Add to calendar"
     })
   });
+
+  const staffRows = [
+    { label: "Guest", value: booking.customer?.name || "Guest" },
+    booking.customer?.phone ? { label: "Phone", value: booking.customer.phone } : null,
+    booking.customer?.email ? { label: "Email", value: booking.customer.email } : null,
+    { label: "Experience", value: booking.experienceName },
+    { label: "When", value: `${when} (${timeRange})` },
+    { label: "Guests", value: `${booking.guestCount} guest${booking.guestCount === 1 ? "" : "s"}` },
+    booking.projectName ? { label: "Project", value: booking.projectName } : null,
+    booking.occasion ? { label: "Occasion", value: booking.occasion } : null,
+    { label: "Payment", value: `${booking.paymentStatus || booking.status}; ${balanceLine}` },
+    { label: "Waiver", value: bookingWaiverEmailLine(booking) },
+    booking.notes ? { label: "Notes", value: booking.notes } : null,
+    { label: "Booking ID", value: booking.id }
+  ].filter(Boolean);
+  const staffIntro = `${booking.customer?.name || "Guest"} booked ${booking.experienceName} for ${when}.`;
 
   await queueNotification(store, booking, {
     type: "booking_confirmed",
     audience: "staff",
-    to: staffNotificationEmail(business.email || ""),
+    to: staffNotificationEmail(emailBusiness.email || ""),
     subject: `New booking: ${booking.experienceName} for ${when}`,
-    body: [
-      `${booking.customer?.name || "Guest"} booked ${booking.experienceName}.`,
-      `${booking.guestCount} guest${booking.guestCount === 1 ? "" : "s"}${booking.projectName ? ` | ${booking.projectName}` : ""}`,
-      booking.customer?.phone ? `Phone: ${booking.customer.phone}` : "",
-      booking.customer?.email ? `Email: ${booking.customer.email}` : "",
-      `Booking: ${booking.id}`
-    ].filter(Boolean).join("\n"),
-    html: bookingEmailHtml({
+    body: bookingEmailText({
       heading: "New booking",
-      intro: `${booking.customer?.name || "Guest"} booked ${booking.experienceName} for ${when}.`,
-      lines: [
-        `<strong>Guests:</strong> ${emailEscape(booking.guestCount)}`,
-        booking.projectName ? `<strong>Project:</strong> ${emailEscape(booking.projectName)}` : "",
-        booking.customer?.phone ? `<strong>Phone:</strong> ${emailEscape(booking.customer.phone)}` : "",
-        booking.customer?.email ? `<strong>Email:</strong> ${emailEscape(booking.customer.email)}` : "",
-        `<strong>Booking:</strong> ${emailEscape(booking.id)}`
-      ].filter(Boolean),
-      ctaUrl: confirmationUrl,
-      ctaText: "View confirmation"
+      intro: staffIntro,
+      rows: staffRows,
+      sections: [{
+        title: "Staff checklist",
+        body: "Confirm payment status, waiver coverage, project/media choice, and any remaining balance before the session starts."
+      }],
+      ctaUrl: adminUrl
+    }),
+    html: brandedEmailHtml({
+      business: emailBusiness,
+      preheader: `${booking.customer?.name || "Guest"} booked ${booking.experienceName}.`,
+      eyebrow: "Staff alert",
+      heading: "New booking",
+      intro: staffIntro,
+      rows: staffRows,
+      sections: [{
+        title: "Staff checklist",
+        body: "Confirm payment status, waiver coverage, project/media choice, and any remaining balance before the session starts."
+      }],
+      ctaUrl: adminUrl,
+      ctaText: "Open admin",
+      secondaryCtaUrl: confirmationUrl,
+      secondaryCtaText: "View confirmation"
     })
   });
 }
