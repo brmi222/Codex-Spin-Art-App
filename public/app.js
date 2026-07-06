@@ -701,10 +701,10 @@ function renderContentSections() {
   }
 
   if (faq) {
-    faq.innerHTML = state.config.site.faqs.map(item => `
+    faq.innerHTML = (state.config.site.faqs || []).map(item => `
       <div class="faq-item">
-        <h3>${item.question}</h3>
-        <p>${item.answer}</p>
+        <h3>${escapeHtml(item.question)}</h3>
+        <p>${escapeHtml(item.answer)}</p>
       </div>
     `).join("");
   }
@@ -1666,6 +1666,100 @@ function hydrateAdminContentFields() {
   setValue("editImage", site.hero.imageUrl);
   setValue("editVideo", site.hero.videoUrl || "");
   setValue("editLogo", site.hero.logoUrl || "");
+  renderFaqAdmin();
+}
+
+function defaultCustomerFaqs() {
+  return [
+    {
+      question: "Will the paint stain my clothes?",
+      answer: "We provide protective gear, but paint can still find its way onto clothing, shoes, phones, and bags. Please wear clothes and shoes you do not mind getting messy."
+    },
+    {
+      question: "Can I take my art home right away?",
+      answer: "Most splatter and spin canvas pieces can go home the same day. Pour art, bears, tumblers, and heavier paint projects may need drying time, and we will let you know when they are ready for pickup."
+    },
+    {
+      question: "What age is this best for?",
+      answer: "Spin Art is fun for kids, teens, and adults. Younger artists may need adult help, and a parent or guardian must sign the waiver for minors."
+    },
+    {
+      question: "How many people can you accommodate at once?",
+      answer: "Capacity depends on the experience. Spin stations, tumblers, splatter, birthdays, and private events each use different studio resources, so the booking calendar will show what is available for your group size."
+    },
+    {
+      question: "Is alcohol allowed?",
+      answer: "Alcohol is not included with your booking. For private events or adult groups, please contact the studio before bringing anything so staff can confirm what is allowed for your specific reservation."
+    },
+    {
+      question: "How early should we arrive?",
+      answer: "Please arrive about 15 minutes early so everyone can check in, complete waivers, choose projects or add-ons, and suit up before your start time."
+    },
+    {
+      question: "Do we need a waiver?",
+      answer: "Yes. Every participant needs a waiver before painting. For minors, a parent or legal guardian must complete it."
+    },
+    {
+      question: "Can we book birthdays, date nights, or corporate events?",
+      answer: "Yes. We host birthdays, date nights, family outings, girls' nights, corporate events, team building, and private bookings. Larger private bookings may have minimum guest requirements."
+    },
+    {
+      question: "Can we take photos and videos?",
+      answer: "Absolutely. The studio is built for colorful photos and videos. Just keep devices protected from paint and be mindful of other guests."
+    },
+    {
+      question: "Are reservations refundable?",
+      answer: "Reservations and experience purchases are non-refundable. Booking insurance, when purchased, allows up to two date or time changes before the reservation time and remains valid for 6 months."
+    }
+  ];
+}
+
+function renderFaqAdmin() {
+  const target = el("faqAdminList");
+  if (!target) return;
+  state.config.site.faqs = Array.isArray(state.config.site.faqs) && state.config.site.faqs.length
+    ? state.config.site.faqs
+    : defaultCustomerFaqs();
+  target.innerHTML = state.config.site.faqs.map((item, index) => `
+    <article class="admin-edit-card" data-faq-editor="${index}">
+      <header>
+        <strong>FAQ ${index + 1}</strong>
+        <button type="button" data-delete-faq="${index}">Delete</button>
+      </header>
+      <label>
+        Question
+        <input type="text" data-faq-field="question" value="${escapeAttr(item.question || "")}">
+      </label>
+      <label>
+        Answer
+        <textarea rows="3" data-faq-field="answer">${escapeHtml(item.answer || "")}</textarea>
+      </label>
+    </article>
+  `).join("");
+  target.querySelectorAll("[data-delete-faq]").forEach(button => {
+    button.addEventListener("click", () => {
+      state.config.site.faqs.splice(Number(button.dataset.deleteFaq), 1);
+      renderFaqAdmin();
+    });
+  });
+}
+
+function collectFaqAdmin() {
+  return [...document.querySelectorAll("[data-faq-editor]")]
+    .map(card => ({
+      question: card.querySelector("[data-faq-field='question']")?.value.trim() || "",
+      answer: card.querySelector("[data-faq-field='answer']")?.value.trim() || ""
+    }))
+    .filter(item => item.question && item.answer);
+}
+
+function addFaqAdminItem() {
+  state.config.site.faqs = Array.isArray(state.config.site.faqs) ? state.config.site.faqs : [];
+  state.config.site.faqs.push({
+    question: "New question",
+    answer: "Add the customer-facing answer here."
+  });
+  renderFaqAdmin();
 }
 
 function normalizeCustomerKey(booking) {
@@ -2878,7 +2972,8 @@ async function saveContent() {
       imageUrl: el("editImage").value,
       videoUrl: el("editVideo").value,
       logoUrl: el("editLogo").value
-    }
+    },
+    faqs: collectFaqAdmin()
   };
 
   state.config = await api("/api/config", {
@@ -3917,6 +4012,7 @@ async function initAdmin() {
   el("refreshAdmin").addEventListener("click", loadAdmin);
   el("customerSearch").addEventListener("input", renderAdminCustomers);
   el("saveContent").addEventListener("click", saveContent);
+  el("addFaqItem")?.addEventListener("click", addFaqAdminItem);
   el("mediaUploadForm").addEventListener("submit", uploadAdminMedia);
   el("saveScheduleSettings").addEventListener("click", saveScheduleSettings);
   el("discountForm").addEventListener("submit", addDiscount);
