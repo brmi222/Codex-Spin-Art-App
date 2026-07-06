@@ -2196,6 +2196,10 @@ body[data-page="landing"] .ticket-footer {
   gap: 1.2rem;
 }
 
+.faq-section {
+  max-width: 920px;
+}
+
 .content-block {
   padding: 1.2rem 0;
   border-top: 1px solid var(--line);

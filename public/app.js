@@ -687,18 +687,7 @@ function renderOccasionPage() {
 }
 
 function renderContentSections() {
-  const content = el("contentSections");
   const faq = el("faqList");
-
-  if (content) {
-    content.innerHTML = state.config.site.sections.map(section => `
-      <article class="content-block">
-        <p class="eyebrow">${section.id.replaceAll("-", " ")}</p>
-        <h2>${section.title}</h2>
-        <p>${section.body}</p>
-      </article>
-    `).join("");
-  }
 
   if (faq) {
     faq.innerHTML = (state.config.site.faqs || []).map(item => `
