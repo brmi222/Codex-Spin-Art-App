@@ -2215,6 +2215,46 @@ body[data-page="landing"] .faq-item {
   border-top: 1px solid var(--line);
 }
 
+.faq-item summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  color: var(--white);
+  cursor: pointer;
+  list-style: none;
+  font-size: 1.05rem;
+  font-weight: 900;
+}
+
+.faq-item summary::-webkit-details-marker {
+  display: none;
+}
+
+.faq-item summary span:first-child {
+  flex: 1;
+}
+
+.faq-caret {
+  display: inline-block;
+  width: 0.65rem;
+  height: 0.65rem;
+  flex: 0 0 auto;
+  border-right: 3px solid currentColor;
+  border-bottom: 3px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform 160ms ease;
+  opacity: 0.78;
+}
+
+.faq-item[open] .faq-caret {
+  transform: rotate(-135deg);
+}
+
+.faq-item p {
+  margin: 0.75rem 2rem 0 0;
+}
+
 .final-cta {
   text-align: center;
   padding-bottom: clamp(4rem, 8vw, 7rem);

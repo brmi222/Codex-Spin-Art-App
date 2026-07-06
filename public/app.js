@@ -691,10 +691,13 @@ function renderContentSections() {
 
   if (faq) {
     faq.innerHTML = (state.config.site.faqs || []).map(item => `
-      <div class="faq-item">
-        <h3>${escapeHtml(item.question)}</h3>
+      <details class="faq-item">
+        <summary>
+          <span>${escapeHtml(item.question)}</span>
+          <span class="faq-caret" aria-hidden="true"></span>
+        </summary>
         <p>${escapeHtml(item.answer)}</p>
-      </div>
+      </details>
     `).join("");
   }
 }
