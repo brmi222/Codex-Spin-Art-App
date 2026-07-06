@@ -724,6 +724,14 @@ function refundGiftCardForBooking(store, booking, reason = "payment_failed") {
   booking.giftCardRefundedAt = now;
 }
 
+function generateGiftCardCode(store) {
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    const code = `SAR${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
+    if (!store.giftCards.some(item => normalizeGiftCardCode(item.code) === code)) return code;
+  }
+  return `SAR${Date.now()}`;
+}
+
 function giftCardFromPayload(payload, source = "admin") {
   const now = new Date().toISOString();
   const code = normalizeGiftCardCode(payload.code || crypto.randomBytes(4).toString("hex"));
@@ -750,6 +758,42 @@ function giftCardFromPayload(payload, source = "admin") {
       type: source === "migration" ? "migration" : "issue",
       amountCents: balanceCents,
       note: String(payload.note || "").trim(),
+      createdAt: now
+    }]
+  };
+}
+
+function createPendingGiftCardFromPurchase(store, payload) {
+  const amountCents = money(payload.amountCents ?? Math.round(Number(payload.amount || 0) * 100));
+  if (amountCents < 1000) throw new Error("Gift card amount must be at least $10.");
+  if (amountCents > 100000) throw new Error("Gift card amount cannot be greater than $1,000.");
+  if (!payload.buyerName || !payload.buyerEmail) throw new Error("Purchaser name and email are required.");
+
+  const now = new Date().toISOString();
+  return {
+    id: crypto.randomUUID(),
+    code: generateGiftCardCode(store),
+    holderName: String(payload.recipientName || payload.buyerName || "").trim(),
+    holderEmail: String(payload.recipientEmail || payload.buyerEmail || "").trim(),
+    holderPhone: String(payload.recipientPhone || "").trim(),
+    originalBalanceCents: amountCents,
+    balanceCents: 0,
+    status: "inactive",
+    expiresAt: "",
+    note: String(payload.message || "").trim(),
+    source: "online_purchase",
+    buyerName: String(payload.buyerName || "").trim(),
+    buyerEmail: String(payload.buyerEmail || "").trim(),
+    recipientName: String(payload.recipientName || payload.buyerName || "").trim(),
+    recipientEmail: String(payload.recipientEmail || payload.buyerEmail || "").trim(),
+    deliveryMethod: payload.deliveryMethod || "email",
+    createdAt: now,
+    updatedAt: now,
+    transactions: [{
+      id: crypto.randomUUID(),
+      type: "purchase_pending",
+      amountCents,
+      source: "online_purchase",
       createdAt: now
     }]
   };
@@ -843,6 +887,8 @@ function publicPayment(payment) {
     currency: payment.currency,
     checkoutUrl: payment.checkoutUrl || null,
     checkoutMode: payment.checkoutMode || null,
+    purpose: payment.purpose || "",
+    giftCardId: payment.giftCardId || "",
     createdAt: payment.createdAt,
     paidAt: payment.paidAt || null
   };
@@ -1408,6 +1454,66 @@ async function createCheckoutPayment(store, booking, breakdown, req) {
   return payment;
 }
 
+async function createGiftCardPurchasePayment(store, giftCard, req) {
+  const now = new Date().toISOString();
+  const provider = PAYMENT_PROVIDER === "square" && isSquareConfigured() ? "square" : "mock";
+  const payment = {
+    id: crypto.randomUUID(),
+    bookingId: null,
+    provider,
+    status: "pending",
+    currency: store.settings?.currency || "USD",
+    purpose: "gift_card_purchase",
+    paymentMode: "gift_card_purchase",
+    amountCents: giftCard.originalBalanceCents,
+    subtotalCents: giftCard.originalBalanceCents,
+    taxCents: 0,
+    giftCardId: giftCard.id,
+    giftCardCode: giftCard.code,
+    name: `Spin Art Raleigh gift card`,
+    description: `Spin Art Raleigh gift card ${giftCard.code}`,
+    buyerEmail: giftCard.buyerEmail || giftCard.holderEmail || "",
+    providerPaymentId: null,
+    checkoutUrl: provider === "mock" ? null : null,
+    checkoutMode: provider === "square" && isSquareEmbeddedConfigured() ? "embedded" : provider === "square" ? "hosted" : "mock",
+    squareLocationId: provider === "square" ? SQUARE_LOCATION_ID : null,
+    createdAt: now,
+    updatedAt: now
+  };
+  payment.redirectUrl = `/gift-card.html?purchase=${encodeURIComponent(giftCard.id)}&payment=${encodeURIComponent(payment.id)}`;
+
+  if (provider === "square") {
+    const origin = `${req.headers["x-forwarded-proto"] || "http"}://${req.headers.host}`;
+    await createSquarePaymentLink({ payment, booking: null, business: store.business, origin });
+  }
+
+  return payment;
+}
+
+function activateGiftCardPurchase(store, giftCard, payment = null) {
+  const now = new Date().toISOString();
+  giftCard.status = "active";
+  giftCard.balanceCents = money(giftCard.originalBalanceCents);
+  giftCard.updatedAt = now;
+  giftCard.transactions = Array.isArray(giftCard.transactions) ? giftCard.transactions : [];
+  if (!giftCard.transactions.some(entry => entry.type === "activation")) {
+    giftCard.transactions.push({
+      id: crypto.randomUUID(),
+      type: "activation",
+      amountCents: money(giftCard.originalBalanceCents),
+      paymentId: payment?.id || "",
+      source: "online_purchase",
+      createdAt: now
+    });
+  }
+  if (payment) {
+    payment.status = "paid";
+    payment.paidAt = now;
+    payment.updatedAt = now;
+  }
+  return giftCard;
+}
+
 function recordExternalPayment(store, booking, source = "employee_pos", amountOverrideCents = null) {
   const amountCents = Math.max(0, amountOverrideCents === null
     ? Number(booking.balanceCents || booking.totalCents || 0)
@@ -1730,6 +1836,34 @@ async function handleApi(req, res, url) {
     return sendJson(res, 200, {
       giftCard: publicGiftCard(result.giftCard),
       giftCardCents: result.giftCardCents
+    });
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/gift-card-purchases") {
+    try {
+      const payload = await parseBody(req);
+      const giftCard = createPendingGiftCardFromPurchase(store, payload);
+      const payment = await createGiftCardPurchasePayment(store, giftCard, req);
+      store.giftCards.push(giftCard);
+      store.payments.push(payment);
+      await writeStore(store);
+      return sendJson(res, 201, {
+        giftCard: publicGiftCard(giftCard),
+        payment: publicPayment(payment)
+      });
+    } catch (error) {
+      return sendJson(res, error.status || 400, { error: error.message || "Gift card purchase could not be started." });
+    }
+  }
+
+  if (req.method === "GET" && url.pathname.startsWith("/api/gift-card-purchases/")) {
+    const purchaseId = decodeURIComponent(url.pathname.split("/").pop());
+    const giftCard = store.giftCards.find(card => card.id === purchaseId);
+    if (!giftCard) return sendJson(res, 404, { error: "Gift card purchase not found." });
+    const payment = store.payments.find(item => item.giftCardId === giftCard.id);
+    return sendJson(res, 200, {
+      giftCard: publicGiftCard(giftCard),
+      payment: publicPayment(payment)
     });
   }
 
@@ -2068,13 +2202,18 @@ async function handleApi(req, res, url) {
     if (payment.provider !== "mock") return sendJson(res, 400, { error: "This payment is not using the mock provider." });
 
     const booking = store.bookings.find(item => item.id === payment.bookingId);
-    if (!booking) return sendJson(res, 404, { error: "Booking not found." });
+    const giftCard = payment.giftCardId ? store.giftCards.find(item => item.id === payment.giftCardId) : null;
+    if (!booking && !giftCard) return sendJson(res, 404, { error: "Payment target not found." });
 
     payment.providerPaymentId = `mock_${crypto.randomUUID()}`;
-    await markBookingPaymentComplete(store, booking, payment);
+    if (giftCard) {
+      activateGiftCardPurchase(store, giftCard, payment);
+    } else {
+      await markBookingPaymentComplete(store, booking, payment);
+    }
 
     await writeStore(store);
-    return sendJson(res, 200, { booking, payment: publicPayment(payment) });
+    return sendJson(res, 200, { booking, giftCard: publicGiftCard(giftCard), payment: publicPayment(payment) });
   }
 
   if (req.method === "POST" && url.pathname.startsWith("/api/payments/") && url.pathname.endsWith("/mock-fail")) {
@@ -2084,6 +2223,7 @@ async function handleApi(req, res, url) {
     if (payment.provider !== "mock") return sendJson(res, 400, { error: "This payment is not using the mock provider." });
 
     const booking = store.bookings.find(item => item.id === payment.bookingId);
+    const giftCard = payment.giftCardId ? store.giftCards.find(item => item.id === payment.giftCardId) : null;
     const now = new Date().toISOString();
     payment.status = "failed";
     payment.updatedAt = now;
@@ -2093,9 +2233,22 @@ async function handleApi(req, res, url) {
       booking.paymentStatus = "failed";
       booking.updatedAt = now;
     }
+    if (giftCard) {
+      giftCard.status = "void";
+      giftCard.updatedAt = now;
+      giftCard.transactions = Array.isArray(giftCard.transactions) ? giftCard.transactions : [];
+      giftCard.transactions.push({
+        id: crypto.randomUUID(),
+        type: "purchase_failed",
+        amountCents: 0,
+        paymentId: payment.id,
+        source: "online_purchase",
+        createdAt: now
+      });
+    }
 
     await writeStore(store);
-    return sendJson(res, 200, { booking, payment: publicPayment(payment) });
+    return sendJson(res, 200, { booking, giftCard: publicGiftCard(giftCard), payment: publicPayment(payment) });
   }
 
   if (req.method === "POST" && url.pathname.startsWith("/api/payments/") && url.pathname.endsWith("/square-card")) {
@@ -2103,10 +2256,17 @@ async function handleApi(req, res, url) {
     const payment = store.payments.find(item => item.id === paymentId);
     if (!payment) return sendJson(res, 404, { error: "Payment not found." });
     if (payment.provider !== "square") return sendJson(res, 400, { error: "This payment is not using Square." });
-    if (payment.status === "paid") return sendJson(res, 200, { booking: store.bookings.find(item => item.id === payment.bookingId), payment: publicPayment(payment) });
+    if (payment.status === "paid") {
+      return sendJson(res, 200, {
+        booking: store.bookings.find(item => item.id === payment.bookingId),
+        giftCard: payment.giftCardId ? publicGiftCard(store.giftCards.find(item => item.id === payment.giftCardId)) : null,
+        payment: publicPayment(payment)
+      });
+    }
 
     const booking = store.bookings.find(item => item.id === payment.bookingId);
-    if (!booking) return sendJson(res, 404, { error: "Booking not found." });
+    const giftCard = payment.giftCardId ? store.giftCards.find(item => item.id === payment.giftCardId) : null;
+    if (!booking && !giftCard) return sendJson(res, 404, { error: "Payment target not found." });
 
     const payload = await parseBody(req);
     try {
@@ -2116,17 +2276,23 @@ async function handleApi(req, res, url) {
         sourceId: payload.sourceId
       });
 
-      await markBookingPaymentComplete(store, booking, payment);
+      if (giftCard) {
+        activateGiftCardPurchase(store, giftCard, payment);
+      } else {
+        await markBookingPaymentComplete(store, booking, payment);
+      }
 
       await writeStore(store);
-      return sendJson(res, 200, { booking, payment: publicPayment(payment) });
+      return sendJson(res, 200, { booking, giftCard: publicGiftCard(giftCard), payment: publicPayment(payment) });
     } catch (error) {
       payment.status = "pending";
       payment.updatedAt = new Date().toISOString();
       payment.lastError = error.message || "Square payment failed.";
-      booking.paymentStatus = "pending";
-      booking.status = "pending_payment";
-      booking.updatedAt = payment.updatedAt;
+      if (booking) {
+        booking.paymentStatus = "pending";
+        booking.status = "pending_payment";
+        booking.updatedAt = payment.updatedAt;
+      }
       await writeStore(store);
       return sendJson(res, error.status || 502, { error: error.message || "Square payment failed." });
     }

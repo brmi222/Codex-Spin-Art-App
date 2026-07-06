@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Gift Cards | Spin Art Raleigh</title>
+    <link rel="stylesheet" href="/styles.css?v=24">
+    <script src="https://sandbox.web.squarecdn.com/v1/square.js"></script>
+  </head>
+  <body data-page="gift-card">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="Spin Art Raleigh home">
+        <span class="brand-mark"><img id="navLogo" src="/assets/spin-art-logo.png" alt=""></span>
+        <span>
+          <strong>Spin Art Raleigh</strong>
+          <small>Gift Cards</small>
+        </span>
+      </a>
+      <nav aria-label="Primary navigation">
+        <a href="/">Home</a>
+        <a href="/#gallery">Gallery</a>
+        <a href="/gift-card.html">Gift Cards</a>
+        <a href="/book.html" class="nav-cta">Book Now</a>
+      </nav>
+    </header>
+
+    <main class="gift-card-page">
+      <section class="gift-card-hero">
+        <div>
+          <p class="eyebrow">Gift Cards</p>
+          <h1>Give them a colorful night out.</h1>
+          <p>A Spin Art Raleigh gift card can be used toward reservations, canvases, bears, tumblers, add-ons, and in-studio balances.</p>
+        </div>
+        <div class="gift-card-preview">
+          <span>Spin Art Raleigh</span>
+          <strong id="giftCardPreviewAmount">$50</strong>
+          <small>Digital gift card</small>
+        </div>
+      </section>
+
+      <section class="section booking-shell gift-card-shell">
+        <form class="booking-card" id="giftCardPurchaseForm">
+          <div class="booking-intro">
+            <p class="eyebrow">Choose Amount</p>
+            <h2>Purchase a gift card</h2>
+            <p>Send it to yourself or directly to the recipient. The gift card activates after payment is complete.</p>
+          </div>
+
+          <fieldset>
+            <legend>Amount</legend>
+            <div class="gift-card-amounts" id="giftCardAmountOptions">
+              <button type="button" data-gift-amount="25">$25</button>
+              <button type="button" data-gift-amount="50" class="active">$50</button>
+              <button type="button" data-gift-amount="75">$75</button>
+              <button type="button" data-gift-amount="100">$100</button>
+              <button type="button" data-gift-amount="150">$150</button>
+              <button type="button" data-gift-amount="200">$200</button>
+            </div>
+            <label>
+              Custom amount
+              <input type="number" id="giftCardAmount" min="10" max="1000" step="1" value="50" required>
+            </label>
+          </fieldset>
+
+          <div class="field-grid">
+            <label>
+              Your name
+              <input type="text" id="giftBuyerName" autocomplete="name" required>
+            </label>
+            <label>
+              Your email
+              <input type="email" id="giftBuyerEmail" autocomplete="email" required>
+            </label>
+            <label>
+              Recipient name
+              <input type="text" id="giftRecipientName" required>
+            </label>
+            <label>
+              Recipient email
+              <input type="email" id="giftRecipientEmail" required>
+            </label>
+          </div>
+
+          <label>
+            Message
+            <textarea id="giftMessage" rows="3" placeholder="Optional note for the recipient"></textarea>
+          </label>
+
+          <div class="summary-row gift-card-submit">
+            <span>No sales tax is charged when buying a gift card.</span>
+            <button type="submit" id="giftCardSubmit">Continue to payment</button>
+          </div>
+          <p class="status" id="giftCardPurchaseStatus" role="status"></p>
+          <div class="payment-panel" id="giftCardPaymentPanel" hidden></div>
+        </form>
+      </section>
+    </main>
+
+    <script src="/app.js"></script>
+  </body>
+</html>

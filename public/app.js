@@ -1379,6 +1379,189 @@ async function initSquareCheckout(payment, booking) {
   }
 }
 
+function selectedGiftCardAmountCents() {
+  return Math.round(Number(el("giftCardAmount")?.value || 0) * 100);
+}
+
+function updateGiftCardPreview() {
+  const amount = selectedGiftCardAmountCents();
+  setText("giftCardPreviewAmount", dollars(amount));
+  document.querySelectorAll("[data-gift-amount]").forEach(button => {
+    button.classList.toggle("active", Number(button.dataset.giftAmount) * 100 === amount);
+  });
+}
+
+function giftCardSuccessMessage(giftCard) {
+  if (!giftCard) return "";
+  return `Gift card ${giftCard.code} is active with a ${dollars(giftCard.balanceCents)} balance.`;
+}
+
+function renderGiftCardPaymentPanel(payment, giftCard) {
+  const target = el("giftCardPaymentPanel");
+  if (!target) return;
+  if (!payment || !giftCard) {
+    target.hidden = true;
+    target.innerHTML = "";
+    return;
+  }
+  target.hidden = false;
+  if (payment.status === "paid" || giftCard.status === "active") {
+    target.innerHTML = `
+      <p class="eyebrow">Gift card ready</p>
+      <h3>${dollars(giftCard.balanceCents || giftCard.originalBalanceCents)} activated</h3>
+      <p>${giftCardSuccessMessage(giftCard)} Share this code with the recipient and keep it somewhere safe.</p>
+      <div class="gift-card-code">${escapeHtml(giftCard.code)}</div>
+      <a class="button-link" href="/book.html">Book an experience</a>
+    `;
+    return;
+  }
+  const isMock = payment.provider === "mock";
+  const isEmbeddedSquare = payment.provider === "square" && payment.checkoutMode === "embedded";
+  const isHostedSquare = payment.provider === "square" && payment.checkoutUrl;
+  target.innerHTML = `
+    <p class="eyebrow">Checkout</p>
+    <h3>${dollars(payment.amountCents)} gift card</h3>
+    <p>Gift cards are activated after payment. No sales tax is charged on gift-card purchases.</p>
+    ${isMock ? `<button type="button" data-gift-mock-pay="${payment.id}">Complete mock payment</button>` : ""}
+    ${isEmbeddedSquare
+      ? `<div class="square-card-shell">
+          <div id="giftCardSquareCard"></div>
+          <button type="button" id="giftCardSquarePayButton">Pay ${dollars(payment.amountCents)}</button>
+          <p class="status" id="giftCardSquareStatus"></p>
+        </div>`
+      : ""}
+    ${isHostedSquare ? `<a class="button-link" href="${payment.checkoutUrl}">Continue to Square</a>` : ""}
+  `;
+  const mockButton = target.querySelector("[data-gift-mock-pay]");
+  if (mockButton) {
+    mockButton.addEventListener("click", async () => {
+      mockButton.textContent = "Completing...";
+      const result = await api(`/api/payments/${mockButton.dataset.giftMockPay}/mock-confirm`, { method: "POST" });
+      renderGiftCardPaymentPanel(result.payment, result.giftCard);
+      setText("giftCardPurchaseStatus", giftCardSuccessMessage(result.giftCard));
+    });
+  }
+  if (isEmbeddedSquare) initGiftCardSquareCheckout(payment);
+}
+
+async function initGiftCardSquareCheckout(payment) {
+  const square = state.config?.settings?.square || {};
+  const button = el("giftCardSquarePayButton");
+  const status = el("giftCardSquareStatus");
+  const container = el("giftCardSquareCard");
+  if (!button || !status || !container) return;
+
+  if (!window.isSecureContext) {
+    container.hidden = true;
+    button.hidden = true;
+    status.innerHTML = `
+      Square embedded checkout needs HTTPS. For local testing, open this same page at
+      <a href="http://localhost:4280/gift-card.html">http://localhost:4280/gift-card.html</a>
+      ${payment.checkoutUrl ? `<br><a class="button-link" href="${payment.checkoutUrl}">Continue with Square hosted checkout</a>` : ""}
+    `;
+    return;
+  }
+
+  button.disabled = true;
+  status.textContent = "Loading secure card form...";
+
+  try {
+    await loadScriptOnce(squareScriptUrl());
+    if (!window.Square) throw new Error("Square payment form could not load.");
+    if (state.squareCard && state.squareCardPaymentId !== payment.id) {
+      await state.squareCard.destroy?.();
+      state.squareCard = null;
+    }
+
+    const payments = window.Square.payments(square.appId, square.locationId);
+    const card = await payments.card();
+    await card.attach("#giftCardSquareCard");
+    state.squareCard = card;
+    state.squareCardPaymentId = payment.id;
+    button.disabled = false;
+    status.textContent = "Card details stay secure with Square.";
+
+    button.addEventListener("click", async () => {
+      button.disabled = true;
+      button.textContent = "Processing...";
+      status.textContent = "Authorizing payment...";
+      try {
+        const tokenResult = await card.tokenize({
+          amount: (Number(payment.amountCents || 0) / 100).toFixed(2),
+          currencyCode: payment.currency || "USD",
+          intent: "CHARGE",
+          customerInitiated: true,
+          sellerKeyedIn: false
+        });
+        if (tokenResult.status !== "OK") {
+          const message = tokenResult.errors?.map(item => item.message).join(" ") || "Square could not tokenize this card.";
+          throw new Error(message);
+        }
+        const result = await api(`/api/payments/${payment.id}/square-card`, {
+          method: "POST",
+          body: JSON.stringify({ sourceId: tokenResult.token })
+        });
+        renderGiftCardPaymentPanel(result.payment, result.giftCard);
+        setText("giftCardPurchaseStatus", giftCardSuccessMessage(result.giftCard));
+      } catch (error) {
+        button.disabled = false;
+        button.textContent = `Pay ${dollars(payment.amountCents)}`;
+        status.textContent = error.message;
+      }
+    });
+  } catch (error) {
+    button.disabled = true;
+    status.textContent = error.message;
+  }
+}
+
+async function startGiftCardPurchase(event) {
+  event.preventDefault();
+  setText("giftCardPurchaseStatus", "Starting checkout...");
+  const payload = {
+    amountCents: selectedGiftCardAmountCents(),
+    buyerName: el("giftBuyerName").value.trim(),
+    buyerEmail: el("giftBuyerEmail").value.trim(),
+    recipientName: el("giftRecipientName").value.trim(),
+    recipientEmail: el("giftRecipientEmail").value.trim(),
+    message: el("giftMessage").value.trim()
+  };
+  try {
+    const result = await api("/api/gift-card-purchases", {
+      method: "POST",
+      body: JSON.stringify(payload)
+    });
+    setText("giftCardPurchaseStatus", `Almost there. Complete payment to activate gift card ${result.giftCard.code}.`);
+    renderGiftCardPaymentPanel(result.payment, result.giftCard);
+  } catch (error) {
+    setText("giftCardPurchaseStatus", error.message);
+  }
+}
+
+async function initGiftCardPage() {
+  document.querySelectorAll("[data-gift-amount]").forEach(button => {
+    button.addEventListener("click", () => {
+      el("giftCardAmount").value = button.dataset.giftAmount;
+      updateGiftCardPreview();
+    });
+  });
+  el("giftCardAmount")?.addEventListener("input", updateGiftCardPreview);
+  el("giftCardPurchaseForm")?.addEventListener("submit", startGiftCardPurchase);
+  updateGiftCardPreview();
+
+  const params = new URLSearchParams(window.location.search);
+  const purchaseId = params.get("purchase");
+  if (purchaseId) {
+    try {
+      const result = await api(`/api/gift-card-purchases/${encodeURIComponent(purchaseId)}`);
+      renderGiftCardPaymentPanel(result.payment, result.giftCard);
+      setText("giftCardPurchaseStatus", result.payment?.status === "paid" ? giftCardSuccessMessage(result.giftCard) : "Complete payment to activate this gift card.");
+    } catch (error) {
+      setText("giftCardPurchaseStatus", error.message);
+    }
+  }
+}
+
 function dateInputValue(date) {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
@@ -3816,6 +3999,7 @@ async function init() {
   }
   if (page === "landing") await initLanding();
   if (page === "booking") await initBooking();
+  if (page === "gift-card") await initGiftCardPage();
   if (page === "confirmation") await initConfirmation();
   if (page === "admin") await initAdmin();
   if (page === "employee") await initEmployee();

@@ -1523,6 +1523,108 @@ textarea {
   line-height: 1.4;
 }
 
+.gift-card-page {
+  min-height: 100vh;
+  color: var(--white);
+  background:
+    linear-gradient(rgba(7, 20, 36, 0.74), rgba(7, 20, 36, 0.92)),
+    url("/assets/spin-art-gallery-extra-03-web.jpg");
+  background-size: auto, cover;
+  background-position: center;
+  background-attachment: fixed;
+}
+
+.gift-card-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 420px);
+  gap: clamp(1rem, 5vw, 3rem);
+  align-items: center;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: clamp(7rem, 12vw, 9rem) clamp(1rem, 4vw, 2rem) 2rem;
+}
+
+.gift-card-hero h1 {
+  max-width: 760px;
+  margin-bottom: 1rem;
+  font-size: clamp(3rem, 8vw, 7rem);
+  line-height: 0.9;
+  text-transform: uppercase;
+}
+
+.gift-card-hero p:not(.eyebrow) {
+  max-width: 680px;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: clamp(1.05rem, 2vw, 1.35rem);
+  line-height: 1.45;
+}
+
+.gift-card-preview {
+  display: grid;
+  min-height: 250px;
+  align-content: space-between;
+  padding: 1.25rem;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 8px;
+  background:
+    radial-gradient(circle at 12% 16%, rgba(255, 204, 48, 0.95), transparent 28%),
+    radial-gradient(circle at 86% 20%, rgba(240, 79, 127, 0.9), transparent 30%),
+    radial-gradient(circle at 72% 86%, rgba(23, 176, 190, 0.95), transparent 34%),
+    linear-gradient(135deg, #071424, #21314b);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.34);
+}
+
+.gift-card-preview span,
+.gift-card-preview small {
+  color: rgba(255, 255, 255, 0.78);
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.gift-card-preview strong {
+  color: var(--white);
+  font-size: clamp(3.5rem, 9vw, 6rem);
+  line-height: 0.9;
+}
+
+.gift-card-shell {
+  padding-top: 1rem;
+}
+
+.gift-card-amounts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.55rem;
+  margin-bottom: 0.8rem;
+}
+
+.gift-card-amounts button {
+  min-height: 52px;
+  color: var(--ink);
+  background: #eef3f8;
+  border: 2px solid transparent;
+}
+
+.gift-card-amounts button.active,
+.gift-card-amounts button:hover {
+  border-color: var(--orange);
+  background: #fff4ec;
+}
+
+.gift-card-code {
+  display: inline-flex;
+  margin: 0.75rem 0;
+  padding: 0.8rem 1rem;
+  color: var(--ink);
+  background: #fff;
+  border: 2px dashed var(--orange);
+  border-radius: 8px;
+  font-size: 1.35rem;
+  font-weight: 950;
+  letter-spacing: 0.08em;
+}
+
 .button-link {
   display: inline-flex;
   align-items: center;
