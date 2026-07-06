@@ -8,6 +8,7 @@ const state = {
   employeeGiftCard: null,
   adminBookings: [],
   adminCustomers: [],
+  employeeDay: null,
   squareCard: null,
   squareCardPaymentId: null
 };
@@ -398,6 +399,43 @@ function renderOccasionTicker(occasions = []) {
 function renderSharedBrand() {
   const logoUrl = state.config.site.hero.logoUrl || "/assets/spin-art-logo.png";
   if (el("navLogo")) el("navLogo").src = logoUrl;
+}
+
+function activeSitePopups() {
+  const now = Date.now();
+  return (state.config?.site?.popups || []).filter(popup => {
+    if (popup.isActive === false) return false;
+    if (popup.startsAt && new Date(popup.startsAt).getTime() > now) return false;
+    if (popup.endsAt && new Date(popup.endsAt).getTime() < now) return false;
+    if (localStorage.getItem(`spinart-popup-dismissed-${popup.id}`)) return false;
+    return true;
+  });
+}
+
+function renderSitePopup() {
+  if (["admin", "employee", "login"].includes(document.body.dataset.page)) return;
+  const popup = activeSitePopups()[0];
+  if (!popup) return;
+  const modal = document.createElement("div");
+  modal.className = "site-popup";
+  modal.innerHTML = `
+    <div class="site-popup-card" role="dialog" aria-modal="true" aria-label="${escapeAttr(popup.title || "Announcement")}">
+      <button type="button" class="site-popup-close" aria-label="Close announcement">&times;</button>
+      <p class="eyebrow">${escapeHtml(String(popup.type || "Announcement").replaceAll("-", " "))}</p>
+      <h2>${escapeHtml(popup.title || "Spin Art Raleigh update")}</h2>
+      <p>${escapeHtml(popup.body || "")}</p>
+      ${popup.ctaUrl && popup.ctaLabel ? `<a class="button-link" href="${escapeAttr(popup.ctaUrl)}">${escapeHtml(popup.ctaLabel)}</a>` : ""}
+    </div>
+  `;
+  const close = () => {
+    localStorage.setItem(`spinart-popup-dismissed-${popup.id}`, new Date().toISOString());
+    modal.remove();
+  };
+  modal.querySelector(".site-popup-close")?.addEventListener("click", close);
+  modal.addEventListener("click", event => {
+    if (event.target === modal) close();
+  });
+  document.body.appendChild(modal);
 }
 
 function renderLandingBrand() {
@@ -1793,11 +1831,102 @@ function renderAdminCustomers() {
   });
 }
 
+function csvCell(value) {
+  return `"${String(value ?? "").replaceAll("\"", "\"\"")}"`;
+}
+
+function downloadTextFile(filename, text, mimeType = "text/plain") {
+  const blob = new Blob([text], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
+function exportAdminBookingsCsv() {
+  const headers = [
+    "Booking ID",
+    "Status",
+    "Payment Status",
+    "Customer",
+    "Email",
+    "Phone",
+    "Experience",
+    "Starts At",
+    "Ends At",
+    "Guests",
+    "Project",
+    "Add-ons",
+    "Occasion",
+    "Subtotal",
+    "Tax",
+    "Total",
+    "Paid/Due Now",
+    "Balance",
+    "Discount",
+    "Gift Card",
+    "Waiver",
+    "Notes"
+  ];
+  const rows = (state.adminBookings || []).map(booking => {
+    const addOns = (booking.addOnItems?.length ? booking.addOnItems : (booking.addOnIds || []).map(id => ({ id, quantity: 1 })))
+      .map(item => {
+        const addOn = state.config.addOns.find(addOnItem => addOnItem.id === item.id);
+        return addOn ? `${item.quantity || 1}x ${addOn.name}` : "";
+      })
+      .filter(Boolean)
+      .join("; ");
+    return [
+      booking.id,
+      booking.status,
+      booking.paymentStatus,
+      booking.customer?.name,
+      booking.customer?.email,
+      booking.customer?.phone,
+      booking.experienceName,
+      booking.startsAt,
+      booking.endsAt,
+      booking.guestCount,
+      booking.projectName,
+      addOns,
+      booking.occasion,
+      dollars(booking.subtotalCents || 0),
+      dollars(booking.taxCents || 0),
+      dollars(booking.totalCents || 0),
+      dollars(booking.amountDueNowCents || booking.depositCents || 0),
+      dollars(booking.balanceCents || 0),
+      booking.discount?.code || "",
+      booking.giftCard?.code || "",
+      waiverSummary(booking),
+      booking.notes || ""
+    ];
+  });
+  const csv = [headers, ...rows].map(row => row.map(csvCell).join(",")).join("\r\n");
+  const today = new Date().toISOString().slice(0, 10);
+  downloadTextFile(`spin-art-bookings-${today}.csv`, csv, "text/csv;charset=utf-8");
+}
+
 async function loadAdmin() {
   const admin = await api("/api/admin");
+  state.config = {
+    ...state.config,
+    business: admin.business || state.config.business,
+    settings: admin.settings || state.config.settings,
+    site: admin.site || state.config.site,
+    resources: admin.resources || state.config.resources,
+    schedule: admin.schedule || state.config.schedule,
+    experiences: admin.experiences || state.config.experiences,
+    addOns: admin.addOns || state.config.addOns,
+    policies: admin.policies || state.config.policies
+  };
   state.config.discounts = admin.discounts || [];
   state.config.giftCards = admin.giftCards || [];
   state.adminCustomers = admin.customers || [];
+  state.staffUsers = admin.staffUsers || [];
   const bookings = admin.bookings;
   const payments = admin.payments || [];
   state.adminBookings = bookings || [];
@@ -1861,8 +1990,15 @@ async function loadAdmin() {
   renderDiscountAdmin();
   renderGiftCardAdmin();
   renderChoiceGameAdmin();
+  renderReportsAdmin();
+  renderExperienceAdmin();
+  renderAddOnAdmin();
+  renderPopupAdmin();
+  renderStaffAdmin(state.staffUsers);
   renderAdminCustomers();
   bindWaiverDetailButtons(el("adminCustomers"), state.adminBookings || []);
+  if (el("exportBookingsCsv")) el("exportBookingsCsv").onclick = exportAdminBookingsCsv;
+  if (el("exportReportCsv")) el("exportReportCsv").onclick = exportReportCsv;
 }
 
 function hydrateDiscountForm() {
@@ -2189,6 +2325,363 @@ async function addChoiceReward(event) {
   event.target.reset();
   hydrateChoiceGameAdmin();
   await saveChoiceGameConfig();
+}
+
+function centsFromDollars(value) {
+  return Math.round(Number(value || 0) * 100);
+}
+
+function mediaOptions(selectedUrl = "") {
+  const items = [
+    { title: "Hero image", url: state.config.site.hero.imageUrl },
+    ...(state.config.site.media || [])
+  ].filter(item => item.url && item.type !== "video");
+  return [
+    `<option value="">No image change</option>`,
+    ...items.map(item => `<option value="${escapeAttr(item.url)}" ${item.url === selectedUrl ? "selected" : ""}>${escapeHtml(item.title || item.url)}</option>`)
+  ].join("");
+}
+
+function renderReportsAdmin() {
+  const target = el("adminReports");
+  if (!target) return;
+  const bookings = state.adminBookings || [];
+  const activeBookings = bookings.filter(booking => !["cancelled", "failed", "no_show"].includes(booking.status));
+  const paidBookings = bookings.filter(booking => ["paid", "confirmed", "checked_in", "in_progress", "drying", "ready_for_pickup", "completed"].includes(booking.status) || booking.paymentStatus === "paid");
+  const revenueCents = paidBookings.reduce((sum, booking) => sum + Number(booking.amountDueNowCents || booking.depositCents || 0), 0);
+  const balanceCents = activeBookings.reduce((sum, booking) => sum + Number(booking.balanceCents || 0), 0);
+  const giftCardLiability = (state.config.giftCards || []).reduce((sum, card) => sum + Number(card.balanceCents || 0), 0);
+  const discountCents = bookings.reduce((sum, booking) => sum + Number(booking.discountCents || booking.discount?.discountCents || 0), 0);
+  const addOnCounts = {};
+  bookings.forEach(booking => {
+    (booking.addOnItems?.length ? booking.addOnItems : (booking.addOnIds || []).map(id => ({ id, quantity: 1 }))).forEach(item => {
+      addOnCounts[item.id] = (addOnCounts[item.id] || 0) + Number(item.quantity || 1);
+    });
+  });
+  const addOnBookingCount = activeBookings.filter(booking => (
+    booking.addOnItems?.length || booking.addOnIds?.length
+  )).length;
+  const experienceCounts = activeBookings.reduce((counts, booking) => {
+    counts[booking.experienceName || booking.experienceId] = (counts[booking.experienceName || booking.experienceId] || 0) + 1;
+    return counts;
+  }, {});
+  const rows = [
+    { label: "Active bookings", value: activeBookings.length },
+    { label: "Paid online/POS", value: dollars(revenueCents) },
+    { label: "Open balances", value: dollars(balanceCents) },
+    { label: "Discounts given", value: dollars(discountCents) },
+    { label: "Gift-card liability", value: dollars(giftCardLiability) },
+    { label: "Add-on attach rate", value: `${activeBookings.length ? Math.round(addOnBookingCount / activeBookings.length * 100) : 0}%` }
+  ];
+  target.innerHTML = `
+    ${rows.map(row => `<article class="report-card"><span>${row.label}</span><strong>${row.value}</strong></article>`).join("")}
+    <article class="report-card report-card-wide">
+      <span>Bookings by experience</span>
+      ${Object.entries(experienceCounts).length ? Object.entries(experienceCounts).map(([name, count]) => `<p><b>${escapeHtml(name)}</b> ${count}</p>`).join("") : "<p>No active bookings yet.</p>"}
+    </article>
+    <article class="report-card report-card-wide">
+      <span>Add-on usage</span>
+      ${Object.entries(addOnCounts).length ? Object.entries(addOnCounts).map(([id, count]) => `<p><b>${escapeHtml(state.config.addOns.find(addOn => addOn.id === id)?.name || id)}</b> ${count}</p>`).join("") : "<p>No add-ons selected yet.</p>"}
+    </article>
+  `;
+}
+
+function exportReportCsv() {
+  const bookings = state.adminBookings || [];
+  const rows = [["Metric", "Value"]];
+  rows.push(["Active bookings", bookings.filter(booking => !["cancelled", "failed", "no_show"].includes(booking.status)).length]);
+  rows.push(["Open balance cents", bookings.reduce((sum, booking) => sum + Number(booking.balanceCents || 0), 0)]);
+  rows.push(["Gift card liability cents", (state.config.giftCards || []).reduce((sum, card) => sum + Number(card.balanceCents || 0), 0)]);
+  rows.push(["Discount cents", bookings.reduce((sum, booking) => sum + Number(booking.discountCents || booking.discount?.discountCents || 0), 0)]);
+  downloadTextFile(`spin-art-report-${new Date().toISOString().slice(0, 10)}.csv`, rows.map(row => row.map(csvCell).join(",")).join("\r\n"), "text/csv;charset=utf-8");
+}
+
+function renderExperienceAdmin() {
+  const target = el("experienceAdminList");
+  if (!target) return;
+  target.innerHTML = state.config.experiences.map(experience => `
+    <article class="admin-edit-card" data-experience-editor="${experience.id}">
+      <header>
+        <strong>${escapeHtml(experience.name)}</strong>
+        <label class="inline-toggle"><input type="checkbox" data-exp-field="isPublic" ${experience.isPublic !== false ? "checked" : ""}> Public</label>
+      </header>
+      <div class="field-grid">
+        <label>Name<input type="text" data-exp-field="name" value="${escapeAttr(experience.name)}"></label>
+        <label>Display order<input type="number" data-exp-field="displayOrder" value="${Number(experience.displayOrder || 0)}"></label>
+        <label>Reservation fee<input type="number" step="0.01" data-exp-field="basePriceCents" value="${(Number(experience.basePriceCents || 0) / 100).toFixed(2)}"></label>
+        <label>Min guests<input type="number" data-exp-field="minGuests" value="${Number(experience.minGuests || 1)}"></label>
+        <label>Max guests<input type="number" data-exp-field="maxGuests" value="${Number(experience.maxGuests || 1)}"></label>
+        <label>Image library<select data-exp-field="imageSelect">${mediaOptions(experience.imageUrl)}</select></label>
+      </div>
+      <label>Description<textarea rows="3" data-exp-field="description">${escapeHtml(experience.description || "")}</textarea></label>
+      <label>Image URL<input type="text" data-exp-field="imageUrl" value="${escapeAttr(experience.imageUrl || "")}"></label>
+      <details>
+        <summary>Project pricing</summary>
+        <div class="admin-project-list">
+          ${(experience.projectOptions || []).map(project => `
+            <div class="admin-project-row" data-project-editor="${project.id}">
+              <input type="text" data-project-field="name" value="${escapeAttr(project.name || "")}" aria-label="Project name">
+              <input type="number" step="0.01" data-project-field="priceCents" value="${(Number(project.priceCents || 0) / 100).toFixed(2)}" aria-label="Project price">
+            </div>
+          `).join("") || "<p>No project options.</p>"}
+        </div>
+      </details>
+    </article>
+  `).join("");
+  target.querySelectorAll("[data-exp-field='imageSelect']").forEach(select => {
+    select.addEventListener("change", () => {
+      const card = select.closest("[data-experience-editor]");
+      const imageInput = card?.querySelector("[data-exp-field='imageUrl']");
+      if (imageInput && select.value) imageInput.value = select.value;
+    });
+  });
+}
+
+function collectExperienceAdmin() {
+  return state.config.experiences.map(experience => {
+    const card = document.querySelector(`[data-experience-editor="${selectorEscape(experience.id)}"]`);
+    if (!card) return experience;
+    const next = { ...experience };
+    next.name = card.querySelector("[data-exp-field='name']")?.value.trim() || experience.name;
+    next.description = card.querySelector("[data-exp-field='description']")?.value.trim() || "";
+    next.imageUrl = card.querySelector("[data-exp-field='imageUrl']")?.value.trim() || "";
+    next.displayOrder = Number(card.querySelector("[data-exp-field='displayOrder']")?.value || 0);
+    next.basePriceCents = centsFromDollars(card.querySelector("[data-exp-field='basePriceCents']")?.value);
+    next.minGuests = Number(card.querySelector("[data-exp-field='minGuests']")?.value || 1);
+    next.maxGuests = Number(card.querySelector("[data-exp-field='maxGuests']")?.value || next.minGuests);
+    next.isPublic = Boolean(card.querySelector("[data-exp-field='isPublic']")?.checked);
+    next.projectOptions = (experience.projectOptions || []).map(project => {
+      const projectRow = card.querySelector(`[data-project-editor="${selectorEscape(project.id)}"]`);
+      if (!projectRow) return project;
+      return {
+        ...project,
+        name: projectRow.querySelector("[data-project-field='name']")?.value.trim() || project.name,
+        priceCents: centsFromDollars(projectRow.querySelector("[data-project-field='priceCents']")?.value)
+      };
+    });
+    return next;
+  });
+}
+
+async function saveExperienceAdmin() {
+  setText("experienceAdminStatus", "Saving experiences...");
+  await api("/api/config", {
+    method: "PUT",
+    body: JSON.stringify({ experiences: collectExperienceAdmin() })
+  });
+  await loadAdmin();
+  hydrateDiscountForm();
+  hydrateScheduleForms();
+  setText("experienceAdminStatus", "Experiences saved.");
+}
+
+function renderAddOnAdmin() {
+  const target = el("addOnAdminList");
+  if (!target) return;
+  target.innerHTML = state.config.addOns.map(addOn => `
+    <article class="admin-edit-card" data-addon-editor="${addOn.id}">
+      <header>
+        <strong>${escapeHtml(addOn.name)}</strong>
+        <label class="inline-toggle"><input type="checkbox" data-addon-field="isActive" ${addOn.isActive !== false ? "checked" : ""}> Active</label>
+      </header>
+      <div class="field-grid">
+        <label>Name<input type="text" data-addon-field="name" value="${escapeAttr(addOn.name)}"></label>
+        <label>Price<input type="number" step="0.01" data-addon-field="priceCents" value="${(Number(addOn.priceCents || 0) / 100).toFixed(2)}"></label>
+      </div>
+      <label>Description<input type="text" data-addon-field="description" value="${escapeAttr(addOn.description || "")}"></label>
+      <fieldset>
+        <legend>Eligible experiences</legend>
+        <div class="weekday-list">
+          ${state.config.experiences.map(experience => `<label class="weekday-choice"><input type="checkbox" value="${experience.id}" data-addon-experience ${experience.addOnIds?.includes(addOn.id) ? "checked" : ""}><span>${escapeHtml(experience.name)}</span></label>`).join("")}
+        </div>
+      </fieldset>
+    </article>
+  `).join("");
+}
+
+function collectAddOnAdmin() {
+  const addOns = state.config.addOns.map(addOn => {
+    const card = document.querySelector(`[data-addon-editor="${selectorEscape(addOn.id)}"]`);
+    if (!card) return addOn;
+    return {
+      ...addOn,
+      name: card.querySelector("[data-addon-field='name']")?.value.trim() || addOn.name,
+      description: card.querySelector("[data-addon-field='description']")?.value.trim() || "",
+      priceCents: centsFromDollars(card.querySelector("[data-addon-field='priceCents']")?.value),
+      isActive: Boolean(card.querySelector("[data-addon-field='isActive']")?.checked)
+    };
+  });
+  const experiences = state.config.experiences.map(experience => {
+    const enabledAddOns = [];
+    addOns.forEach(addOn => {
+      const card = document.querySelector(`[data-addon-editor="${selectorEscape(addOn.id)}"]`);
+      const checkbox = card?.querySelector(`[data-addon-experience][value="${selectorEscape(experience.id)}"]`);
+      if (checkbox?.checked) enabledAddOns.push(addOn.id);
+    });
+    return { ...experience, addOnIds: enabledAddOns };
+  });
+  return { addOns, experiences };
+}
+
+async function saveAddOnAdmin() {
+  setText("addOnAdminStatus", "Saving add-ons...");
+  const payload = collectAddOnAdmin();
+  await api("/api/config", {
+    method: "PUT",
+    body: JSON.stringify(payload)
+  });
+  await loadAdmin();
+  setText("addOnAdminStatus", "Add-ons saved.");
+}
+
+async function addAdminAddOn(event) {
+  event.preventDefault();
+  state.config.addOns.push({
+    id: `addon-${Date.now()}`,
+    name: el("newAddOnName").value.trim(),
+    description: el("newAddOnDescription").value.trim(),
+    priceCents: centsFromDollars(el("newAddOnPrice").value),
+    isActive: true
+  });
+  event.target.reset();
+  renderAddOnAdmin();
+  await saveAddOnAdmin();
+}
+
+function popupConfig() {
+  state.config.site.popups = Array.isArray(state.config.site.popups) ? state.config.site.popups : [];
+  return state.config.site.popups;
+}
+
+function renderPopupAdmin() {
+  const target = el("popupAdminList");
+  if (!target) return;
+  const popups = popupConfig();
+  target.innerHTML = popups.length ? popups.map(popup => `
+    <article class="admin-edit-card" data-popup-editor="${popup.id}">
+      <header>
+        <strong>${escapeHtml(popup.title || "Popup")}</strong>
+        <label class="inline-toggle"><input type="checkbox" data-popup-field="isActive" ${popup.isActive !== false ? "checked" : ""}> Active</label>
+      </header>
+      <div class="field-grid">
+        <label>Title<input type="text" data-popup-field="title" value="${escapeAttr(popup.title || "")}"></label>
+        <label>Type
+          <select data-popup-field="type">
+            ${["special", "announcement", "holiday-hours", "new-product"].map(type => `<option value="${type}" ${popup.type === type ? "selected" : ""}>${type.replaceAll("-", " ")}</option>`).join("")}
+          </select>
+        </label>
+        <label>CTA label<input type="text" data-popup-field="ctaLabel" value="${escapeAttr(popup.ctaLabel || "")}"></label>
+        <label>CTA URL<input type="text" data-popup-field="ctaUrl" value="${escapeAttr(popup.ctaUrl || "")}"></label>
+        <label>Starts<input type="datetime-local" data-popup-field="startsAt" value="${escapeAttr(popup.startsAt || "")}"></label>
+        <label>Ends<input type="datetime-local" data-popup-field="endsAt" value="${escapeAttr(popup.endsAt || "")}"></label>
+      </div>
+      <label>Message<textarea data-popup-field="body" rows="3">${escapeHtml(popup.body || "")}</textarea></label>
+      <button type="button" data-delete-popup="${popup.id}">Delete</button>
+    </article>
+  `).join("") : "<p>No popups configured.</p>";
+  target.querySelectorAll("[data-delete-popup]").forEach(button => {
+    button.addEventListener("click", () => {
+      state.config.site.popups = popups.filter(item => item.id !== button.dataset.deletePopup);
+      renderPopupAdmin();
+    });
+  });
+}
+
+async function addPopupAdmin(event) {
+  event.preventDefault();
+  popupConfig().push({
+    id: `popup-${Date.now()}`,
+    title: el("popupTitle").value.trim(),
+    type: el("popupType").value,
+    body: el("popupBody").value.trim(),
+    ctaLabel: el("popupCtaLabel").value.trim(),
+    ctaUrl: el("popupCtaUrl").value.trim(),
+    startsAt: el("popupStarts").value,
+    endsAt: el("popupEnds").value,
+    isActive: true,
+    createdAt: new Date().toISOString()
+  });
+  event.target.reset();
+  renderPopupAdmin();
+  await savePopupAdmin();
+}
+
+async function savePopupAdmin() {
+  setText("popupAdminStatus", "Saving popups...");
+  state.config.site.popups = popupConfig().map(popup => {
+    const card = document.querySelector(`[data-popup-editor="${selectorEscape(popup.id)}"]`);
+    if (!card) return popup;
+    return {
+      ...popup,
+      title: card.querySelector("[data-popup-field='title']")?.value.trim() || popup.title,
+      type: card.querySelector("[data-popup-field='type']")?.value || popup.type,
+      body: card.querySelector("[data-popup-field='body']")?.value.trim() || "",
+      ctaLabel: card.querySelector("[data-popup-field='ctaLabel']")?.value.trim() || "",
+      ctaUrl: card.querySelector("[data-popup-field='ctaUrl']")?.value.trim() || "",
+      startsAt: card.querySelector("[data-popup-field='startsAt']")?.value || "",
+      endsAt: card.querySelector("[data-popup-field='endsAt']")?.value || "",
+      isActive: Boolean(card.querySelector("[data-popup-field='isActive']")?.checked)
+    };
+  });
+  state.config = await api("/api/config", {
+    method: "PUT",
+    body: JSON.stringify({ site: state.config.site })
+  });
+  renderPopupAdmin();
+  setText("popupAdminStatus", "Popups saved.");
+}
+
+function renderStaffAdmin(staffUsers = []) {
+  const target = el("staffAdminList");
+  if (!target) return;
+  target.innerHTML = staffUsers.length ? staffUsers.map(user => `
+    <article class="schedule-row" data-staff-editor="${user.id}">
+      <div>
+        <strong>${escapeHtml(user.name || user.email)}</strong>
+        <span>${escapeHtml(user.email)} | ${escapeHtml(user.role)} | ${user.isActive ? "active" : "inactive"}</span>
+      </div>
+      <select data-staff-role="${user.id}">
+        ${["owner", "admin", "employee"].map(role => `<option value="${role.toUpperCase()}" ${user.role === role ? "selected" : ""}>${role}</option>`).join("")}
+      </select>
+      <label class="inline-toggle"><input type="checkbox" data-staff-active="${user.id}" ${user.isActive ? "checked" : ""}> Active</label>
+      <button type="button" data-save-staff="${user.id}">Save</button>
+    </article>
+  `).join("") : "<p>No staff users returned.</p>";
+  target.querySelectorAll("[data-save-staff]").forEach(button => {
+    button.addEventListener("click", async () => {
+      const id = button.dataset.saveStaff;
+      button.textContent = "Saving...";
+      const result = await api(`/api/admin/staff/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          role: target.querySelector(`[data-staff-role="${selectorEscape(id)}"]`)?.value,
+          isActive: Boolean(target.querySelector(`[data-staff-active="${selectorEscape(id)}"]`)?.checked)
+        })
+      });
+      const users = (state.staffUsers || []).map(user => user.id === result.user.id ? result.user : user);
+      state.staffUsers = users;
+      renderStaffAdmin(users);
+      setText("staffAdminStatus", "Staff user saved.");
+    });
+  });
+}
+
+async function addStaffAdmin(event) {
+  event.preventDefault();
+  setText("staffAdminStatus", "Creating staff user...");
+  const result = await api("/api/admin/staff", {
+    method: "POST",
+    body: JSON.stringify({
+      name: el("staffName").value,
+      email: el("staffEmail").value,
+      role: el("staffRole").value,
+      password: el("staffPassword").value
+    })
+  });
+  state.staffUsers = [...(state.staffUsers || []), result.user];
+  event.target.reset();
+  renderStaffAdmin(state.staffUsers);
+  setText("staffAdminStatus", "Staff user created.");
 }
 
 async function saveContent() {
@@ -2579,10 +3072,124 @@ function activeCellClass(cell) {
   return "is-partial";
 }
 
+function bookingStatusLabel(status) {
+  return String(status || "confirmed").replaceAll("_", " ");
+}
+
+function employeeStatusActions(booking) {
+  const status = String(booking.status || "");
+  const terminalStatuses = ["completed", "cancelled", "no_show", "failed"];
+  if (terminalStatuses.includes(status)) {
+    return status === "no_show" ? "<span>No show</span>" : `<span>${bookingStatusLabel(status)}</span>`;
+  }
+
+  const actions = [];
+  if (!["checked_in", "in_progress", "drying", "ready_for_pickup"].includes(status)) {
+    actions.push({ status: "checked_in", label: "Check in" });
+  }
+  if (["checked_in", "paid", "confirmed"].includes(status)) {
+    actions.push({ status: "in_progress", label: "Start" });
+  }
+  if (["checked_in", "in_progress", "paid", "confirmed"].includes(status)) {
+    actions.push({ status: "drying", label: "Drying" });
+  }
+  if (status === "drying") {
+    actions.push({ status: "ready_for_pickup", label: "Ready" });
+  }
+  if (["ready_for_pickup", "drying", "in_progress", "checked_in"].includes(status)) {
+    actions.push({ status: "completed", label: "Complete" });
+  }
+  if (!["checked_in", "in_progress", "drying", "ready_for_pickup"].includes(status)) {
+    actions.push({ status: "no_show", label: "No show", danger: true });
+  }
+
+  return actions.map(action => `
+    <button type="button" class="${action.danger ? "employee-danger-action" : ""}" data-employee-status="${booking.id}" data-status-value="${action.status}">${action.label}</button>
+  `).join("");
+}
+
+function bookingSearchText(booking) {
+  return [
+    booking.id,
+    booking.customer?.name,
+    booking.customer?.email,
+    booking.customer?.phone,
+    booking.experienceName,
+    booking.projectName,
+    booking.occasion,
+    booking.status,
+    booking.notes
+  ].join(" ").toLowerCase();
+}
+
+function findEmployeeBookingContext(bookingId) {
+  const day = state.employeeDay;
+  if (!day) return null;
+  for (const row of day.rows || []) {
+    for (const cell of row.cells || []) {
+      const booking = (cell.bookings || []).find(item => item.id === bookingId);
+      if (booking) {
+        const resource = (day.resources || []).find(item => item.id === cell.resourceId);
+        return { day, row, cell, resource, booking };
+      }
+    }
+  }
+  return null;
+}
+
+function renderEmployeeSearchResults() {
+  const target = el("employeeSearchResults");
+  const query = String(el("employeeSearch")?.value || "").trim().toLowerCase();
+  if (!target) return;
+  if (!query || query.length < 2 || !state.employeeDay) {
+    target.hidden = true;
+    target.innerHTML = "";
+    return;
+  }
+
+  const bookings = [];
+  (state.employeeDay.rows || []).forEach(row => {
+    (row.cells || []).forEach(cell => {
+      (cell.bookings || []).forEach(booking => {
+        if (!bookings.some(item => item.id === booking.id) && bookingSearchText(booking).includes(query)) {
+          bookings.push(booking);
+        }
+      });
+    });
+  });
+
+  target.hidden = false;
+  target.innerHTML = `
+    <div class="employee-search-header">
+      <strong>${bookings.length} match${bookings.length === 1 ? "" : "es"}</strong>
+      <span>Search results for "${escapeHtml(query)}"</span>
+    </div>
+    <div class="employee-search-list">
+      ${bookings.length ? bookings.map(booking => `
+        <button type="button" data-employee-search-booking="${booking.id}">
+          <strong>${escapeHtml(booking.customer?.name || "Guest")}</strong>
+          <span>${escapeHtml(booking.experienceName || "")} | ${shortDateTime(booking.startsAt)} | ${bookingStatusLabel(booking.status)}</span>
+        </button>
+      `).join("") : "<p>No matching bookings on this date.</p>"}
+    </div>
+  `;
+
+  target.querySelectorAll("[data-employee-search-booking]").forEach(button => {
+    button.addEventListener("click", () => {
+      const context = findEmployeeBookingContext(button.dataset.employeeSearchBooking);
+      if (context?.booking && context?.row && context?.resource && context?.cell) {
+        renderEmployeeBookingDetail(context.day.date, context.row, context.resource, context.cell, context.booking);
+      }
+    });
+  });
+}
+
 async function loadEmployeeDay() {
   const date = el("employeeDate")?.value || new Date().toISOString().slice(0, 10);
   const payload = await api(`/api/employee/day?date=${encodeURIComponent(date)}`);
+  state.employeeDay = payload;
   renderEmployeeCalendar(payload);
+  renderEmployeeSearchResults();
 }
 
 async function loadEmployeeAppointmentAvailability() {
@@ -2659,14 +3266,6 @@ function renderEmployeeDetail(date, row, resource, cell) {
   const needsPayment = booking => Number(booking.balanceCents || 0) > 0 && booking.paymentStatus !== "paid";
   const paymentClass = booking => needsPayment(booking) ? "has-balance" : "is-paid";
   const paymentLabel = booking => needsPayment(booking) ? `Balance ${dollars(booking.balanceCents)}` : "Paid";
-  const statusActions = booking => `
-    ${booking.status !== "checked_in" && !["completed", "cancelled", "no_show"].includes(booking.status)
-      ? `<button type="button" data-employee-status="${booking.id}" data-status-value="checked_in">Check in</button>`
-      : booking.status === "checked_in" ? `<span>Checked in</span>` : ""}
-    ${!["checked_in", "completed", "cancelled", "no_show"].includes(booking.status)
-      ? `<button type="button" class="employee-danger-action" data-employee-status="${booking.id}" data-status-value="no_show">No show</button>`
-      : booking.status === "no_show" ? `<span>No show</span>` : ""}
-  `;
 
   target.innerHTML = `
     <p class="eyebrow">${date} at ${row.time}</p>
@@ -2690,7 +3289,7 @@ function renderEmployeeDetail(date, row, resource, cell) {
           <div class="employee-booking-actions">
             <button type="button" data-employee-detail="${booking.id}">View details</button>
             <button type="button" data-waiver-booking="${booking.id}">View waiver</button>
-            ${statusActions(booking)}
+            ${employeeStatusActions(booking)}
             ${needsPayment(booking)
               ? `<button type="button" data-employee-payment="${booking.id}">Take payment</button>`
               : `<span>Paid</span>`}
@@ -2811,12 +3410,7 @@ function renderEmployeeBookingDetail(date, row, resource, cell, booking) {
     </div>
 
     <div class="employee-booking-actions">
-      ${booking.status !== "checked_in" && !["completed", "cancelled", "no_show"].includes(booking.status)
-        ? `<button type="button" data-employee-status="${booking.id}" data-status-value="checked_in">Check in</button>`
-        : booking.status === "checked_in" ? `<span>Checked in</span>` : ""}
-      ${!["checked_in", "completed", "cancelled", "no_show"].includes(booking.status)
-        ? `<button type="button" class="employee-danger-action" data-employee-status="${booking.id}" data-status-value="no_show">No show</button>`
-        : booking.status === "no_show" ? `<span>No show</span>` : ""}
+      ${employeeStatusActions(booking)}
       ${balance > 0 && booking.paymentStatus !== "paid"
         ? `<button type="button" data-employee-payment="${booking.id}">Take payment</button>`
         : `<span>Paid</span>`}
@@ -3149,6 +3743,12 @@ async function initAdmin() {
   el("gameRewardForm").addEventListener("submit", addChoiceReward);
   el("availabilityRuleForm").addEventListener("submit", addAvailabilityRule);
   el("blackoutForm").addEventListener("submit", addBlackout);
+  el("saveExperienceAdmin")?.addEventListener("click", saveExperienceAdmin);
+  el("saveAddOnAdmin")?.addEventListener("click", saveAddOnAdmin);
+  el("addOnAdminForm")?.addEventListener("submit", addAdminAddOn);
+  el("popupAdminForm")?.addEventListener("submit", addPopupAdmin);
+  el("savePopupAdmin")?.addEventListener("click", savePopupAdmin);
+  el("staffAdminForm")?.addEventListener("submit", addStaffAdmin);
 }
 
 async function initEmployee() {
@@ -3156,7 +3756,11 @@ async function initEmployee() {
   hydrateEmployeeBookingForm();
   await loadEmployeeAppointmentAvailability();
   await loadEmployeeDay();
-  el("employeeDate").addEventListener("change", loadEmployeeDay);
+  el("employeeDate").addEventListener("change", async () => {
+    if (el("employeeSearch")) el("employeeSearch").value = "";
+    await loadEmployeeDay();
+  });
+  el("employeeSearch").addEventListener("input", renderEmployeeSearchResults);
   el("employeeAppointmentDate").addEventListener("change", loadEmployeeAppointmentAvailability);
   el("employeeExperienceInput").addEventListener("change", async () => {
     clearEmployeeDiscount();
@@ -3199,6 +3803,7 @@ async function init() {
   state.config = await api("/api/config");
   state.selectedExperienceId = state.config.experiences[0].id;
   renderSharedBrand();
+  renderSitePopup();
   initLogout();
 
   if (page === "occasion") {

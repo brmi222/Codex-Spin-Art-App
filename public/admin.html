@@ -35,19 +35,43 @@
 
       <nav class="admin-tabs" aria-label="Admin sections">
         <button type="button" class="active" data-admin-tab="bookings">Bookings</button>
+        <button type="button" data-admin-tab="reports">Reports</button>
         <button type="button" data-admin-tab="customers">Customers</button>
+        <button type="button" data-admin-tab="experiences">Experiences</button>
+        <button type="button" data-admin-tab="addons">Add-ons</button>
         <button type="button" data-admin-tab="content">Content</button>
+        <button type="button" data-admin-tab="popups">Popups</button>
         <button type="button" data-admin-tab="media">Media</button>
         <button type="button" data-admin-tab="game">Game</button>
         <button type="button" data-admin-tab="discounts">Discounts</button>
         <button type="button" data-admin-tab="gift-cards">Gift Cards</button>
         <button type="button" data-admin-tab="schedule">Schedule</button>
+        <button type="button" data-admin-tab="staff">Staff</button>
       </nav>
 
       <section class="admin-panel active" data-admin-panel="bookings">
         <div class="admin-card">
-          <h2>Upcoming bookings</h2>
+          <div class="admin-section-heading">
+            <div>
+              <h2>Upcoming bookings</h2>
+              <p class="admin-help">Export bookings for reconciliation, event prep, or outside reporting.</p>
+            </div>
+            <button type="button" id="exportBookingsCsv">Export CSV</button>
+          </div>
           <div class="booking-list" id="adminBookings"></div>
+        </div>
+      </section>
+
+      <section class="admin-panel" data-admin-panel="reports">
+        <div class="admin-card">
+          <div class="admin-section-heading">
+            <div>
+              <h2>Reports</h2>
+              <p class="admin-help">Operational snapshots for revenue, add-ons, discounts, capacity, and gift-card liability.</p>
+            </div>
+            <button type="button" id="exportReportCsv">Export report CSV</button>
+          </div>
+          <div class="report-grid" id="adminReports"></div>
         </div>
       </section>
 
@@ -65,6 +89,52 @@
           </div>
           <div class="customer-summary-grid" id="customerSummary"></div>
           <div class="customer-list" id="adminCustomers"></div>
+        </div>
+      </section>
+
+      <section class="admin-panel" data-admin-panel="experiences">
+        <div class="admin-card">
+          <div class="admin-section-heading">
+            <div>
+              <h2>Experiences</h2>
+              <p class="admin-help">Update public names, pricing, guest limits, descriptions, and experience images without changing code.</p>
+            </div>
+            <button type="button" id="saveExperienceAdmin">Save experiences</button>
+          </div>
+          <div class="admin-edit-grid" id="experienceAdminList"></div>
+          <p class="status" id="experienceAdminStatus"></p>
+        </div>
+      </section>
+
+      <section class="admin-panel" data-admin-panel="addons">
+        <div class="admin-card">
+          <div class="admin-section-heading">
+            <div>
+              <h2>Add-ons</h2>
+              <p class="admin-help">Manage upsells and which experiences each add-on appears on.</p>
+            </div>
+            <button type="button" id="saveAddOnAdmin">Save add-ons</button>
+          </div>
+          <form class="schedule-form" id="addOnAdminForm">
+            <h3>Add new add-on</h3>
+            <div class="field-grid">
+              <label>
+                Name
+                <input type="text" id="newAddOnName" placeholder="Quick dry" required>
+              </label>
+              <label>
+                Price
+                <input type="number" id="newAddOnPrice" min="0" step="0.01" value="5" required>
+              </label>
+            </div>
+            <label>
+              Description
+              <input type="text" id="newAddOnDescription" placeholder="Take canvas pieces home faster.">
+            </label>
+            <button type="submit">Add add-on</button>
+          </form>
+          <div class="admin-edit-grid" id="addOnAdminList"></div>
+          <p class="status" id="addOnAdminStatus"></p>
         </div>
       </section>
 
@@ -93,6 +163,59 @@
           </label>
           <button type="button" id="saveContent">Save content</button>
           <p class="status" id="contentStatus"></p>
+        </div>
+      </section>
+
+      <section class="admin-panel" data-admin-panel="popups">
+        <div class="admin-card">
+          <div class="admin-section-heading">
+            <div>
+              <h2>Popups</h2>
+              <p class="admin-help">Create announcements for specials, new products, holiday hours, closures, and seasonal promos.</p>
+            </div>
+            <button type="button" id="savePopupAdmin">Save popups</button>
+          </div>
+          <form class="schedule-form" id="popupAdminForm">
+            <h3>Add popup</h3>
+            <div class="field-grid">
+              <label>
+                Title
+                <input type="text" id="popupTitle" placeholder="Holiday hours" required>
+              </label>
+              <label>
+                Type
+                <select id="popupType">
+                  <option value="special">Special</option>
+                  <option value="announcement">Announcement</option>
+                  <option value="hours">Holiday hours</option>
+                  <option value="new-product">New product</option>
+                </select>
+              </label>
+              <label>
+                CTA label
+                <input type="text" id="popupCtaLabel" placeholder="Book now">
+              </label>
+              <label>
+                CTA URL
+                <input type="text" id="popupCtaUrl" placeholder="/book.html">
+              </label>
+              <label>
+                Starts
+                <input type="datetime-local" id="popupStarts">
+              </label>
+              <label>
+                Ends
+                <input type="datetime-local" id="popupEnds">
+              </label>
+            </div>
+            <label>
+              Message
+              <textarea id="popupBody" rows="3" placeholder="Tell guests what changed, what is new, or what is on special." required></textarea>
+            </label>
+            <button type="submit">Add popup</button>
+          </form>
+          <div class="schedule-list" id="popupAdminList"></div>
+          <p class="status" id="popupAdminStatus"></p>
         </div>
       </section>
 
@@ -387,6 +510,40 @@
           </form>
           <div class="schedule-list" id="blackoutList"></div>
           <p class="status" id="scheduleStatus"></p>
+        </div>
+      </section>
+
+      <section class="admin-panel" data-admin-panel="staff">
+        <div class="admin-card">
+          <h2>Staff users</h2>
+          <p class="admin-help">Create employee/admin logins and deactivate access when needed.</p>
+          <form class="schedule-form" id="staffAdminForm">
+            <div class="field-grid">
+              <label>
+                Name
+                <input type="text" id="staffName" required>
+              </label>
+              <label>
+                Email
+                <input type="email" id="staffEmail" required>
+              </label>
+              <label>
+                Role
+                <select id="staffRole">
+                  <option value="EMPLOYEE">Employee</option>
+                  <option value="ADMIN">Admin</option>
+                  <option value="OWNER">Owner</option>
+                </select>
+              </label>
+              <label>
+                Temporary password
+                <input type="text" id="staffPassword" minlength="10" placeholder="At least 10 characters" required>
+              </label>
+            </div>
+            <button type="submit">Create staff user</button>
+          </form>
+          <div class="schedule-list" id="staffAdminList"></div>
+          <p class="status" id="staffAdminStatus"></p>
         </div>
       </section>
     </main>

@@ -34,8 +34,13 @@
           Date
           <input type="date" id="employeeDate">
         </label>
+        <label class="employee-date-control employee-search-control">
+          Search
+          <input type="search" id="employeeSearch" placeholder="Name, phone, email, booking ID">
+        </label>
         <button type="button" class="employee-new-booking-button" id="openEmployeeBooking">Book appointment</button>
       </section>
+      <section class="employee-search-results" id="employeeSearchResults" hidden></section>
 
       <dialog class="employee-booking-modal" id="employeeBookingDialog" aria-label="Schedule appointment">
         <section class="employee-booking-card">

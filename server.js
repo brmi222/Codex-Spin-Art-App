@@ -13,8 +13,10 @@ const {
   destroySession,
   getSessionUser,
   hasRole,
+  listStaffUsers,
   publicStaffUser,
-  staffCount
+  staffCount,
+  updateStaffUser
 } = require("./lib/auth");
 const {
   createSquareCardPayment,
@@ -83,6 +85,7 @@ const contentTypes = {
 const ADMIN_API_PATHS = [
   "/api/admin",
   "/api/admin/media",
+  "/api/admin/staff",
   "/api/admin/gift-cards",
   "/api/admin/gift-cards/import",
   "/api/config"
@@ -338,7 +341,7 @@ function publicStore(store) {
       blackouts: schedule.blackouts || []
     },
     experiences: store.experiences
-      .filter(experience => experience.isPublic)
+      .filter(experience => experience.isPublic !== false)
       .map(experience => ({
         ...experience,
         durationMinutes: APPOINTMENT_MINUTES,
@@ -398,7 +401,7 @@ async function cleanupHolds(store) {
 
 function bookedCapacityForSlot(store, experience, startsAt, endsAt, ignoreHoldId = null) {
   const resource = getResource(store, experience.resourceId);
-  const activeStatuses = new Set(["pending_payment", "paid", "confirmed", "checked_in"]);
+  const activeStatuses = new Set(["pending_payment", "paid", "confirmed", "checked_in", "in_progress", "drying", "ready_for_pickup"]);
   const relevantBookings = store.bookings.filter(booking => (
     booking.resourceId === experience.resourceId &&
     activeStatuses.has(booking.status) &&
@@ -428,7 +431,7 @@ function bookedCapacityForSlot(store, experience, startsAt, endsAt, ignoreHoldId
 }
 
 function bookedCapacityForResource(store, resource, startsAt, endsAt) {
-  const activeStatuses = new Set(["pending_payment", "paid", "confirmed", "checked_in"]);
+  const activeStatuses = new Set(["pending_payment", "paid", "confirmed", "checked_in", "in_progress", "drying", "ready_for_pickup"]);
   const relevantBookings = store.bookings.filter(booking => (
     booking.resourceId === resource.id &&
     activeStatuses.has(booking.status) &&
@@ -1605,13 +1608,50 @@ async function handleApi(req, res, url) {
   if (req.method === "GET" && url.pathname === "/api/admin") {
     return sendJson(res, 200, {
       ...publicStore(store),
+      experiences: store.experiences
+        .map(experience => ({
+          ...experience,
+          durationMinutes: APPOINTMENT_MINUTES,
+          bufferMinutes: 0
+        }))
+        .sort((a, b) => a.displayOrder - b.displayOrder),
       customers: store.customers || [],
       bookings: store.bookings.sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt)),
       payments: store.payments,
       discounts: store.discounts,
       giftCards: store.giftCards.map(publicGiftCard).sort((a, b) => a.code.localeCompare(b.code)),
-      holds: activeHolds(store)
+      holds: activeHolds(store),
+      staffUsers: USE_DATABASE ? await listStaffUsers() : []
     });
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/admin/staff") {
+    if (!USE_DATABASE) return sendJson(res, 503, { error: "Staff management requires DATABASE_URL." });
+    const payload = await parseBody(req);
+    if (!payload.email || !payload.password || String(payload.password).length < 10) {
+      return sendJson(res, 400, { error: "Create staff with an email and password of at least 10 characters." });
+    }
+    const user = await createStaffUser({
+      name: payload.name || payload.email,
+      email: payload.email,
+      password: payload.password,
+      role: ["OWNER", "ADMIN", "EMPLOYEE"].includes(String(payload.role || "").toUpperCase())
+        ? String(payload.role).toUpperCase()
+        : "EMPLOYEE"
+    });
+    return sendJson(res, 201, { user: publicStaffUser(user) });
+  }
+
+  if (req.method === "PATCH" && url.pathname.startsWith("/api/admin/staff/")) {
+    if (!USE_DATABASE) return sendJson(res, 503, { error: "Staff management requires DATABASE_URL." });
+    const staffId = decodeURIComponent(url.pathname.split("/").pop());
+    const payload = await parseBody(req);
+    try {
+      const user = await updateStaffUser(staffId, payload);
+      return sendJson(res, 200, { user });
+    } catch (error) {
+      return sendJson(res, 400, { error: error.message });
+    }
   }
 
   if (req.method === "PATCH" && url.pathname.startsWith("/api/admin/customers/")) {
@@ -2127,7 +2167,7 @@ async function handleApi(req, res, url) {
     const booking = store.bookings.find(item => item.id === bookingId);
     if (!booking) return sendJson(res, 404, { error: "Booking not found." });
 
-    const allowedStatuses = new Set(["draft", "pending_payment", "paid", "failed", "confirmed", "checked_in", "completed", "cancelled", "no_show"]);
+    const allowedStatuses = new Set(["draft", "pending_payment", "paid", "failed", "confirmed", "checked_in", "in_progress", "drying", "ready_for_pickup", "completed", "cancelled", "no_show"]);
     if (payload.status && allowedStatuses.has(payload.status)) booking.status = payload.status;
     if (payload.waiverStatus && ["not_sent", "sent", "signed", "accepted_online"].includes(payload.waiverStatus)) {
       booking.waiverStatus = payload.waiverStatus;
