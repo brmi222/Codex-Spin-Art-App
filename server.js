@@ -26,6 +26,18 @@ const {
 } = require("./lib/squarePayments");
 
 const PORT = Number(process.env.PORT || 4280);
+const PUBLIC_BOOKING_PROVIDER = process.env.PUBLIC_BOOKING_PROVIDER || "resova";
+const RESOVA_AVAILABILITY_URL = "https://spinartnationraleigh.resova.us/items/availability";
+const RESOVA_EXPERIENCE_URLS = Object.freeze({
+  splatter: "https://spinartnationraleigh.resova.us/items/view/4",
+  spin: "https://spinartnationraleigh.resova.us/items/view/2",
+  "pour-art": "https://spinartnationraleigh.resova.us/items/view/3",
+  tumblers: "https://spinartnationraleigh.resova.us/items/view/14"
+});
+
+function bookingUrlForExperience(experienceId) {
+  return RESOVA_EXPERIENCE_URLS[String(experienceId || "")] || RESOVA_AVAILABILITY_URL;
+}
 const PUBLIC_DIR = path.join(__dirname, "public");
 const HOLD_MINUTES = 12;
 const DRIP_API_BASE = "https://api.getdrip.com/v2";
@@ -2400,6 +2412,10 @@ async function handleApi(req, res, url) {
 
 async function serveStatic(req, res, url) {
   let pathname = decodeURIComponent(url.pathname);
+  if (PUBLIC_BOOKING_PROVIDER === "resova" && pathname === "/book.html") {
+    return sendRedirect(res, bookingUrlForExperience(url.searchParams.get("experience")));
+  }
+
   if (pathname === "/") pathname = "/index.html";
   if (!path.extname(pathname)) pathname = `${pathname}.html`;
 
