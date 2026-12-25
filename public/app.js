@@ -47,6 +47,13 @@ const escapeHtml = value => String(value || "")
   .replaceAll("'", "&#039;");
 const selectorEscape = value => window.CSS?.escape ? CSS.escape(value) : String(value || "").replaceAll("\"", "\\\"");
 
+const EXPERIENCE_FINAL_IMAGE_URLS = {
+  splatter: "/assets/single-image-splatter-art.png",
+  spin: "/assets/single-image-spin-art.png",
+  "pour-art": "/assets/single-image-pour-bear.png",
+  tumblers: "/assets/single-image-tumbler.png"
+};
+
 const heroActionWords = [
   { label: "Pour", color: "#f6c445" },
   { label: "Spin", color: "#16a3a8" },
@@ -561,9 +568,12 @@ function renderExperienceCards() {
   const target = el("experienceCards");
   if (!target) return;
 
-  target.innerHTML = state.config.experiences.map(experience => `
-    <a class="experience-card" href="${bookingUrlForExperience(experience.id)}" style="--experience-image: url('${experience.imageUrl}')" aria-label="Book ${experience.name}">
-      <img src="${experience.imageUrl}" alt="">
+  target.innerHTML = state.config.experiences.map(experience => {
+    const finalImageUrl = EXPERIENCE_FINAL_IMAGE_URLS[experience.id];
+    const cardClass = finalImageUrl ? "experience-card has-final-image" : "experience-card";
+    return `
+    <a class="${cardClass}" href="${bookingUrlForExperience(experience.id)}" style="--experience-image: url('${experience.imageUrl}')" aria-label="Book ${experience.name}">
+      <img class="experience-card-final" src="${finalImageUrl || experience.imageUrl}" alt="">
       <div>
         <span class="ticket-kicker">${experience.durationMinutes} min | reservation fee ${isPerGuest(experience) ? `${dollars(experience.depositCents)} / guest` : `${dollars(experience.depositCents)}`}</span>
         <h3>${experience.name}</h3>
@@ -574,7 +584,8 @@ function renderExperienceCards() {
         </div>
       </div>
     </a>
-  `).join("");
+  `;
+  }).join("");
 }
 
 function polarToCartesian(cx, cy, radius, angleDegrees) {
