@@ -3992,3 +3992,48 @@ body[data-page="landing"] .faq-item {
     font-size: clamp(2.4rem, 13vw, 4rem);
   }
 }
+
+
+/* Detail-enabled cards preserve a one-click booking route. */
+body[data-page="landing"] .experience-card.has-detail-page { cursor: pointer; }
+.experience-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: .2rem .7rem;
+}
+.experience-learn-link {
+  color: #fff;
+  font-size: .86rem;
+  font-weight: 800;
+  text-underline-offset: .2em;
+}
+.experience-learn-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+}
+.experience-learn-link:focus-visible::after {
+  outline: 3px solid var(--yellow);
+  outline-offset: -5px;
+  border-radius: 8px;
+}
+.experience-book-link {
+  position: relative;
+  z-index: 4;
+  padding: .58rem .72rem;
+  border-radius: 5px;
+  color: #fff;
+  background: #db400c;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.experience-book-link:hover,
+.experience-book-link:focus-visible { background: #b83208; }
+body[data-page="landing"] .experience-card.has-detail-page .ticket-footer { gap: .65rem; }
+@media (max-width: 380px) {
+  .experience-card-actions { gap: .4rem; }
+  .experience-book-link { padding: .55rem .5rem; }
+}

@@ -587,8 +587,13 @@ function renderExperienceCards() {
     const finalImageUrl = experience.imageUrl;
     const hoverVideoUrl = EXPERIENCE_HOVER_VIDEO_URLS[experience.id];
     const cardClass = hoverVideoUrl ? "experience-card has-hover-media" : "experience-card";
+    const bookingUrl = bookingUrlForExperience(experience.id);
+    const detailUrl = experience.id === "splatter" ? "/splatter" : "";
+    const wrapper = detailUrl
+      ? `<article class="${cardClass} has-detail-page" style="--experience-image: url('${experience.imageUrl}')">`
+      : `<a class="${cardClass}" href="${bookingUrl}" style="--experience-image: url('${experience.imageUrl}')" aria-label="Book ${experience.name}">`;
     return `
-    <a class="${cardClass}" href="${bookingUrlForExperience(experience.id)}" style="--experience-image: url('${experience.imageUrl}')" aria-label="Book ${experience.name}">
+    ${wrapper}
       <img class="experience-card-final" src="${finalImageUrl}" alt="">
       ${hoverVideoUrl ? `<video class="experience-card-hover" src="${hoverVideoUrl}" autoplay muted loop playsinline aria-hidden="true"></video>` : ""}
       <div>
@@ -597,10 +602,10 @@ function renderExperienceCards() {
         <p>${experience.summary}</p>
         <div class="ticket-footer">
           <strong>${experience.minGuests}-${experience.maxGuests} guests</strong>
-          <span class="tile-cue">Book this</span>
+          ${detailUrl ? `<span class="experience-card-actions"><a class="experience-learn-link" href="${detailUrl}" aria-label="Learn more about ${experience.name}">Details</a><a class="tile-cue experience-book-link" href="${bookingUrl}" aria-label="Book ${experience.name}">Book this</a></span>` : `<span class="tile-cue">Book this</span>`}
         </div>
       </div>
-    </a>
+    ${detailUrl ? "</article>" : "</a>"}
   `;
   }).join("");
 }
