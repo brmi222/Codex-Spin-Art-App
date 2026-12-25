@@ -150,3 +150,7 @@ The production version should use database transactions when confirming bookings
 5. Add email/SMS templates and scheduled reminders.
 6. Add media upload support for editable page and experience images.
 7. Add cancellation and reschedule self-service links.
+
+### Experience detail pages
+
+Edit `data/experience-pages.json` to maintain the six public experience pages, then run `npm run generate:experience-pages` and commit the generated `public/*.html` pages. The pages share `public/experience-detail.css`. Keep reservation links pointed at Resova, use verified studio photos and reviews, and replace marked photo placeholders as customer imagery becomes available.

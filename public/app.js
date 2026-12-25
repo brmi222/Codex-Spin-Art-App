@@ -588,7 +588,7 @@ function renderExperienceCards() {
     const hoverVideoUrl = EXPERIENCE_HOVER_VIDEO_URLS[experience.id];
     const cardClass = hoverVideoUrl ? "experience-card has-hover-media" : "experience-card";
     const bookingUrl = bookingUrlForExperience(experience.id);
-    const detailUrl = experience.id === "splatter" ? "/splatter" : "";
+    const detailUrl = {"splatter":"/splatter","spin":"/spin-art","pour-art":"/pour-art","tumblers":"/tumblers","private-events":"/birthday-party","group-events":"/corporate-events"}[experience.id] || "";
     const wrapper = detailUrl
       ? `<article class="${cardClass} has-detail-page" style="--experience-image: url('${experience.imageUrl}')">`
       : `<a class="${cardClass}" href="${bookingUrl}" style="--experience-image: url('${experience.imageUrl}')" aria-label="Book ${experience.name}">`;

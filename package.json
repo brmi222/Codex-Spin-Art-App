@@ -9,7 +9,8 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
-    "db:studio": "prisma studio"
+    "db:studio": "prisma studio",
+    "generate:experience-pages": "node scripts/generate-experience-pages.js"
   },
   "engines": {
     "node": ">=18"

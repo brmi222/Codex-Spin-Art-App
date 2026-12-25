@@ -243,3 +243,26 @@ body[data-page="experience-detail"] a:focus-visible { outline: 3px solid var(--y
   .detail-bottom { flex-direction: column; gap: .75rem; margin-top: 1.35rem; padding-top: .4rem; }
   .detail-visit-accordion,.detail-final-book { width: 100%; }
 }
+
+/* Shared inclusion row and concise, attributed studio social proof. */
+.detail-artwork-tile img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.detail-includes { padding-block: 1.65rem 1.35rem; border-bottom: 1px solid rgba(255,255,255,.14); }
+.detail-includes h2 { color: var(--yellow); font-size: clamp(1.15rem,2.1vw,1.45rem); line-height: 1.15; margin: 0 0 .8rem; font-weight: 850; }
+.detail-inclusion-list { list-style: none; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: .75rem 1.2rem; margin: 0; padding: 0; }
+.detail-inclusion-list li { display: flex; align-items: center; gap: .55rem; font-size: clamp(.9rem,1.35vw,1.02rem); line-height: 1.35; color: #edf1f7; font-weight: 700; min-width: 0; }
+.detail-inclusion-list li::before { content: ""; flex: 0 0 8px; width: 8px; height: 8px; transform: rotate(45deg); background: var(--yellow); }
+.detail-project-note { margin: .8rem 0 0; color: #b9c7d8; font-size: .85rem; line-height: 1.45; }
+.detail-how { padding-top: 1.7rem; }
+.detail-review { display: flex; gap: .5rem 1rem; align-items: baseline; justify-content: space-between; flex-wrap: wrap; border-left: 3px solid var(--yellow); padding: .65rem 0 .65rem 1rem; margin-top: 1.75rem; }
+.detail-review blockquote { margin: 0; color: #f4d582; font-size: clamp(1rem,1.8vw,1.25rem); font-weight: 740; line-height: 1.4; }
+.detail-review a { color: #c7d0de; font-size: .8rem; text-decoration: underline; text-underline-offset: 3px; }
+.detail-review a:hover { color: #fff; }
+body[data-experience="tumblers"] .detail-hero-photo { object-position: 83% 50%; }
+body[data-experience="pour-art"] .detail-hero-photo { object-position: 75% 50%; }
+body[data-experience="private-events"] .detail-hero h1, body[data-experience="group-events"] .detail-hero h1, body[data-experience="tumblers"] .detail-hero h1 { font-size: clamp(2.65rem,6.4vw,5.3rem); }
+@media(max-width:720px) {
+  .detail-includes { padding-block: 1.2rem; }
+  .detail-inclusion-list { grid-template-columns: repeat(2,minmax(0,1fr)); gap: .7rem .9rem; }
+  .detail-review { margin-top: 1.2rem; padding-block: .45rem; }
+  body[data-experience="private-events"] .detail-hero h1, body[data-experience="group-events"] .detail-hero h1, body[data-experience="tumblers"] .detail-hero h1 { font-size: clamp(2.4rem,9vw,4rem); }
+}

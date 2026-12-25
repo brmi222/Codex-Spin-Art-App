@@ -1,0 +1,509 @@
+{
+  "review": {
+    "quote": "This was so much fun! Will definitely do it again!",
+    "credit": "Xandra · verified Groupon review",
+    "url": "https://www.groupon.com/biz/cary/spin-art-nation-raleigh"
+  },
+  "pages": [
+    {
+      "id": "splatter",
+      "slug": "splatter",
+      "title": "Splatter Art",
+      "accent": "Art",
+      "seo": "Splatter Art & Paint Room in Raleigh",
+      "intro": "Throw neon paint in our blacklight room and take home your own canvas.",
+      "hero": {
+        "file": "drive-2632.jpg",
+        "alt": "Guests in the neon blacklight splatter room at Spin Art Raleigh",
+        "caption": ""
+      },
+      "booking": "https://spinartnationraleigh.resova.us/items/view/4",
+      "cta": "Book Splatter",
+      "facts": [
+        [
+          "$35",
+          "Reservation fee",
+          "/ guest"
+        ],
+        [
+          "60 min",
+          "Duration"
+        ],
+        [
+          "1–15",
+          "Guests"
+        ]
+      ],
+      "included": [
+        "60 minutes in the splatter room",
+        "3 neon paint colors",
+        "Standard 12×12 canvas",
+        "Protective poncho"
+      ],
+      "ribbon": [
+        {
+          "sample": "one",
+          "alt": "Black and white studio paint splashes"
+        },
+        {
+          "sample": "two",
+          "alt": "White and gray abstract studio painting"
+        },
+        {
+          "sample": "three",
+          "alt": "Purple abstract studio painting"
+        }
+      ],
+      "steps": [
+        {
+          "title": "Pick your colors.",
+          "copy": "Choose your neon palette.",
+          "file": "drive-2615.jpg",
+          "alt": "Neon paint bottles and tools",
+          "caption": ""
+        },
+        {
+          "title": "Make a mess.",
+          "copy": "Splatter under blacklight.",
+          "file": "spin-art-extra-packaging-08-web.jpg",
+          "alt": "Guests in the blacklight Splatter Room",
+          "caption": ""
+        },
+        {
+          "title": "Take it home.",
+          "copy": "Your canvas is yours to keep.",
+          "file": "spin-art-extra-packaging-04-web.jpg",
+          "alt": "Finished studio canvas held in front of the Spin Art Raleigh sign",
+          "caption": "Studio canvas example"
+        }
+      ],
+      "visit": [
+        "<strong>Arrive 15 minutes early.</strong>",
+        "<strong>Ages 4+.</strong> Guests 12 and under need a parent or guardian.",
+        "<strong>Dress for mess.</strong> Wear clothes and shoes you don't mind getting paint on.",
+        "<strong>Shared room.</strong> Standard sessions may include other groups."
+      ]
+    },
+    {
+      "id": "spin",
+      "slug": "spin-art",
+      "title": "Spin Art",
+      "accent": "Art",
+      "seo": "Spin Art Experience in Raleigh",
+      "intro": "Pour your favorite colors onto a spinning canvas and watch your own artwork take shape.",
+      "hero": {
+        "file": "spin-art-pride-three-canvases-web.jpg",
+        "alt": "Three colorful finished spin art canvases at the Raleigh studio",
+        "caption": ""
+      },
+      "booking": "https://spinartnationraleigh.resova.us/items/view/2",
+      "cta": "Book Spin Art",
+      "facts": [
+        [
+          "$28",
+          "Reservation fee",
+          "/ guest"
+        ],
+        [
+          "60 min",
+          "Duration"
+        ],
+        [
+          "1–8",
+          "Guests"
+        ]
+      ],
+      "included": [
+        "60-minute session",
+        "Spin station for 1–2 people",
+        "Guided color setup",
+        "Protective gear"
+      ],
+      "project": "Choose your canvas size and quantity when booking; 12×12 is the standard size.",
+      "ribbon": [
+        {
+          "file": "spin-art-pride-rainbow-canvas-web.jpg",
+          "alt": "Rainbow spin art canvas",
+          "caption": ""
+        },
+        {
+          "file": "spin-art-pride-yellow-purple-web.jpg",
+          "alt": "Yellow and purple spin art canvas",
+          "caption": ""
+        },
+        {
+          "file": "spin-art-pride-sunset-canvas-web.jpg",
+          "alt": "Sunset-colored canvas",
+          "caption": ""
+        },
+        {
+          "file": "spin-art-pride-purple-ring-web.jpg",
+          "alt": "Purple ring spin art",
+          "caption": ""
+        },
+        {
+          "file": "spin-art-pride-three-canvases-web.jpg",
+          "alt": "Finished spin art canvases",
+          "caption": ""
+        }
+      ],
+      "steps": [
+        {
+          "title": "Pick your colors.",
+          "copy": "Choose a color combination.",
+          "file": "spin-art-pride-paint-bottles-web.jpg",
+          "alt": "Studio paint color selection",
+          "caption": ""
+        },
+        {
+          "title": "Spin it.",
+          "copy": "Create patterns as the table spins.",
+          "file": "drive-2619.jpg",
+          "alt": "Guest at a spin art station",
+          "caption": ""
+        },
+        {
+          "title": "Reveal your art.",
+          "copy": "Take home a one-of-a-kind canvas.",
+          "file": "spin-art-pride-rainbow-canvas-web.jpg",
+          "alt": "Finished rainbow spin art canvas",
+          "caption": ""
+        }
+      ],
+      "visit": [
+        "<strong>Arrive 15 minutes early.</strong>",
+        "<strong>Ages 4+.</strong> Guests 12 and under need a parent or guardian.",
+        "<strong>Dress for mess.</strong> Wear clothes and shoes you don't mind getting paint on.",
+        "Each spin station accommodates up to two people."
+      ]
+    },
+    {
+      "id": "pour-art",
+      "slug": "pour-art",
+      "title": "Pour Art",
+      "accent": "Art",
+      "seo": "Pour Art & Pour-a-Bear in Raleigh",
+      "intro": "Layer colors over a bear, unicorn or another sculptural piece to create your own fluid-paint artwork.",
+      "hero": {
+        "file": "spin-art-pour-bears-shelf-wide-web.jpg",
+        "alt": "Colorful finished pour art bears in the studio",
+        "caption": ""
+      },
+      "booking": "https://spinartnationraleigh.resova.us/items/view/3",
+      "cta": "Book Pour Art",
+      "facts": [
+        [
+          "$32",
+          "Reservation fee",
+          "/ guest"
+        ],
+        [
+          "60 min",
+          "Duration"
+        ],
+        [
+          "1–6",
+          "Guests"
+        ]
+      ],
+      "included": [
+        "60-minute session",
+        "Paint color bar",
+        "Guided pour setup",
+        "Choice of pour project"
+      ],
+      "project": "Select your project in the booking calendar; options may include bears, unicorns, shoes and basketballs.",
+      "ribbon": [
+        {
+          "file": "spin-art-pour-bear-black-gold-web.jpg",
+          "alt": "Black and gold pour art bear",
+          "caption": ""
+        },
+        {
+          "file": "spin-art-pour-bear-yellow-navy-web.jpg",
+          "alt": "Yellow and navy pour art bear",
+          "caption": ""
+        },
+        {
+          "file": "spin-art-pour-unicorn-glitter-web.jpg",
+          "alt": "Glitter pour art unicorn",
+          "caption": ""
+        },
+        {
+          "file": "spin-art-pour-bears-shelf-three-web.jpg",
+          "alt": "Three finished pour art bears",
+          "caption": ""
+        },
+        {
+          "file": "spin-art-extra-packaging-05-web.jpg",
+          "alt": "Two finished pour art figures",
+          "caption": ""
+        }
+      ],
+      "steps": [
+        {
+          "title": "Choose your piece.",
+          "copy": "Pick a figure to customize.",
+          "file": "spin-art-extra-packaging-09-web.jpg",
+          "alt": "Unpainted unicorn figure on a studio table",
+          "caption": ""
+        },
+        {
+          "title": "Layer your colors.",
+          "copy": "Pour paint over the surface.",
+          "file": "spin-art-extra-packaging-05-web.jpg",
+          "alt": "Examples of paint flowing over pour art figures",
+          "caption": "Studio examples"
+        },
+        {
+          "title": "Make it yours.",
+          "copy": "Reveal your unique color pattern.",
+          "file": "spin-art-pour-bear-black-gold-web.jpg",
+          "alt": "Finished black and gold pour art bear",
+          "caption": ""
+        }
+      ],
+      "visit": [
+        "<strong>Arrive 15 minutes early.</strong>",
+        "<strong>Ages 4+.</strong> Guests 12 and under need a parent or guardian.",
+        "<strong>Dress for mess.</strong> Wear clothes and shoes you don't mind getting paint on."
+      ]
+    },
+    {
+      "id": "tumblers",
+      "slug": "tumblers",
+      "title": "Custom Tumblers",
+      "accent": "Tumblers",
+      "seo": "Custom Tumbler Art in Raleigh",
+      "intro": "Create a colorful 20oz tumbler with your own paint combination and finish.",
+      "hero": {
+        "file": "spin-art-gallery-extra-04-web.jpg",
+        "alt": "Real finished custom tumbler at Spin Art Raleigh",
+        "caption": ""
+      },
+      "booking": "https://spinartnationraleigh.resova.us/items/view/14",
+      "cta": "Book Tumblers",
+      "facts": [
+        [
+          "$45",
+          "Reservation fee",
+          "/ guest"
+        ],
+        [
+          "60 min",
+          "Duration"
+        ],
+        [
+          "1–3",
+          "Guests"
+        ]
+      ],
+      "included": [
+        "60-minute session",
+        "20oz tumbler",
+        "3 paint colors",
+        "Guided color and finish setup"
+      ],
+      "project": "Choose a white or black tumbler and any extras in the booking calendar.",
+      "ribbon": [
+        {
+          "file": "spin-art-gallery-extra-04-web.jpg",
+          "alt": "Finished custom tumbler",
+          "caption": ""
+        },
+        {
+          "file": "spin-art-gallery-extra-01-web.jpg",
+          "alt": "Tumbler color process",
+          "caption": ""
+        }
+      ],
+      "steps": [
+        {
+          "title": "Pick your palette.",
+          "copy": "Choose the colors for your tumbler.",
+          "file": "spin-art-pride-paint-bottles-web.jpg",
+          "alt": "Studio paint color selection",
+          "caption": ""
+        },
+        {
+          "title": "Create your design.",
+          "copy": "Apply your colors with guidance.",
+          "file": "spin-art-gallery-extra-01-web.jpg",
+          "alt": "Tumbler color process at the studio",
+          "caption": ""
+        },
+        {
+          "title": "Finish your tumbler.",
+          "copy": "Make a piece you can use or gift.",
+          "file": "spin-art-gallery-extra-04-web.jpg",
+          "alt": "Finished custom tumbler",
+          "caption": ""
+        }
+      ],
+      "visit": [
+        "<strong>Arrive 15 minutes early.</strong>",
+        "<strong>Dress for mess.</strong> Wear clothes and shoes you don't mind getting paint on.",
+        "Confirm finishing and pickup instructions with your studio host."
+      ]
+    },
+    {
+      "id": "private-events",
+      "slug": "birthday-party",
+      "title": "Birthday Parties",
+      "accent": "Parties",
+      "seo": "Art Birthday Parties in Raleigh",
+      "intro": "Celebrate with a hands-on art experience, party space and a project for each participant.",
+      "hero": {
+        "file": "spin-art-group-events-02-web.jpg",
+        "alt": "Group gathered around the studio party table",
+        "caption": ""
+      },
+      "booking": "https://spinartnationraleigh.resova.us/items/availability",
+      "cta": "Book a Party",
+      "facts": [
+        [
+          "Hosted",
+          "Party experience"
+        ],
+        [
+          "Group",
+          "Reservations"
+        ]
+      ],
+      "included": [
+        "Hosted art activity",
+        "Reserved party space",
+        "Celebration time",
+        "Setup and cleanup"
+      ],
+      "project": "Party package, duration and guest limits are shown in the booking options.",
+      "ribbonLabel": "Studio photos",
+      "placeholderLabel": "Party photos soon",
+      "ribbon": [
+        {
+          "file": "spin-art-group-events-02-web.jpg",
+          "alt": "Studio party table",
+          "caption": ""
+        },
+        {
+          "file": "drive-2632.jpg",
+          "alt": "Studio guests in the splatter room",
+          "caption": ""
+        },
+        {
+          "file": "spin-art-extra-packaging-08-web.jpg",
+          "alt": "Studio guests creating art",
+          "caption": ""
+        }
+      ],
+      "steps": [
+        {
+          "title": "Get the party started.",
+          "copy": "Meet your host and get ready.",
+          "file": "spin-art-group-events-02-web.jpg",
+          "alt": "Party table in the studio",
+          "caption": ""
+        },
+        {
+          "title": "Create together.",
+          "copy": "Make colorful art with your guests.",
+          "file": "spin-art-extra-packaging-08-web.jpg",
+          "alt": "Guests enjoying the blacklight room",
+          "caption": "Studio experience"
+        },
+        {
+          "title": "Time to celebrate.",
+          "copy": "Enjoy the party space and take your art home.",
+          "file": "drive-2632.jpg",
+          "alt": "Group in the studio splatter room",
+          "caption": "Studio experience"
+        }
+      ],
+      "visit": [
+        "<strong>Arrive 15 minutes early.</strong>",
+        "<strong>Ages 4+.</strong> Guests 12 and under need a parent or guardian.",
+        "<strong>Bring food and drinks if permitted by your package.</strong> Confirm party options with the studio.",
+        "For other art experiences or larger parties, contact the studio."
+      ]
+    },
+    {
+      "id": "group-events",
+      "slug": "corporate-events",
+      "title": "Corporate Events",
+      "accent": "Events",
+      "seo": "Corporate Team Building & Group Art Events in Raleigh",
+      "intro": "Get your team out of the office and creating together with a hosted group art experience.",
+      "hero": {
+        "file": "spin-art-group-events-01-web.jpg",
+        "alt": "A group event gathered inside Spin Art Raleigh",
+        "caption": ""
+      },
+      "booking": "https://spinartnationraleigh.resova.us/items/availability",
+      "cta": "Check Availability",
+      "facts": [
+        [
+          "Hosted",
+          "Group experience"
+        ],
+        [
+          "Flexible",
+          "Group size"
+        ]
+      ],
+      "included": [
+        "Reserved group block",
+        "Facilitated art activity",
+        "Coordinated project options",
+        "Studio setup and cleanup"
+      ],
+      "project": "Contact the studio to plan a private event, project mix or larger group.",
+      "ribbonLabel": "Studio photos",
+      "placeholderLabel": "Event photos soon",
+      "ribbon": [
+        {
+          "file": "spin-art-group-events-01-web.jpg",
+          "alt": "Group event at the studio",
+          "caption": ""
+        },
+        {
+          "file": "spin-art-group-events-02-web.jpg",
+          "alt": "Group gathered at the party table",
+          "caption": ""
+        },
+        {
+          "file": "drive-2632.jpg",
+          "alt": "Guests creating together in the splatter room",
+          "caption": ""
+        }
+      ],
+      "steps": [
+        {
+          "title": "Plan your event.",
+          "copy": "Choose an activity and group size.",
+          "file": "spin-art-group-events-02-web.jpg",
+          "alt": "Group at a studio table",
+          "caption": ""
+        },
+        {
+          "title": "Create together.",
+          "copy": "Your host guides the activity.",
+          "file": "spin-art-group-events-01-web.jpg",
+          "alt": "Studio group event",
+          "caption": ""
+        },
+        {
+          "title": "Take home your art.",
+          "copy": "Leave with something your team made.",
+          "file": "spin-art-pride-three-canvases-web.jpg",
+          "alt": "Three finished studio spin art canvases",
+          "caption": "Studio examples"
+        }
+      ],
+      "visit": [
+        "Timing and project options depend on group size and activity.",
+        "<strong>Dress for mess.</strong> Wear clothes and shoes you don't mind getting paint on.",
+        "Contact the studio about exclusive use, refreshments and larger groups."
+      ]
+    }
+  ]
+}
