@@ -112,6 +112,19 @@ const defaultChoiceRewards = [
 
 const coreChoiceExperienceIds = new Set(["spin", "pour-art", "splatter", "tumblers"]);
 
+const PUBLIC_BOOKING_PROVIDER = "resova";
+const RESOVA_AVAILABILITY_URL = "https://spinartnationraleigh.resova.us/items/availability";
+const RESOVA_EXPERIENCE_URLS = Object.freeze({
+  splatter: "https://spinartnationraleigh.resova.us/items/view/4",
+  spin: "https://spinartnationraleigh.resova.us/items/view/2",
+  "pour-art": "https://spinartnationraleigh.resova.us/items/view/3",
+  tumblers: "https://spinartnationraleigh.resova.us/items/view/14"
+});
+
+function bookingUrlForExperience(experienceId) {
+  return RESOVA_EXPERIENCE_URLS[String(experienceId || "")] || RESOVA_AVAILABILITY_URL;
+}
+
 async function api(path, options = {}) {
   const response = await fetch(path, {
     headers: { "Content-Type": "application/json" },
@@ -225,7 +238,7 @@ function choiceSlices() {
     type: "seasonal",
     name: item.name,
     imageUrl: item.imageUrl || state.config.site.hero.imageUrl,
-    bookingUrl: item.bookingUrl || "/book.html",
+    bookingUrl: item.bookingUrl || RESOVA_AVAILABILITY_URL,
     weight: Math.max(1, Number(item.weight || 1))
   }));
   const experiences = state.config.experiences
@@ -235,7 +248,7 @@ function choiceSlices() {
       type: "experience",
       name: experience.name,
       imageUrl: experience.imageUrl,
-      bookingUrl: `/book.html?experience=${encodeURIComponent(experience.id)}`,
+      bookingUrl: bookingUrlForExperience(experience.id),
       experience,
       weight: Math.max(1, Number(experience.choiceWeight || 1))
     }));
@@ -549,7 +562,7 @@ function renderExperienceCards() {
   if (!target) return;
 
   target.innerHTML = state.config.experiences.map(experience => `
-    <a class="experience-card" href="/book.html?experience=${encodeURIComponent(experience.id)}" style="--experience-image: url('${experience.imageUrl}')" aria-label="Book ${experience.name}">
+    <a class="experience-card" href="${bookingUrlForExperience(experience.id)}" style="--experience-image: url('${experience.imageUrl}')" aria-label="Book ${experience.name}">
       <img src="${experience.imageUrl}" alt="">
       <div>
         <span class="ticket-kicker">${experience.durationMinutes} min | reservation fee ${isPerGuest(experience) ? `${dollars(experience.depositCents)} / guest` : `${dollars(experience.depositCents)}`}</span>
@@ -680,7 +693,7 @@ function renderOccasionPage() {
   if (visual) visual.style.backgroundImage = `url("${experience.imageUrl}")`;
 
   target.innerHTML = occasionOptions.map(occasion => `
-    <a class="occasion-card" href="/book.html?experience=${encodeURIComponent(experience.id)}&occasion=${encodeURIComponent(occasion.id)}">
+    <a class="occasion-card" href="${bookingUrlForExperience(experience.id)}">
       <strong>${occasion.label}</strong>
     </a>
   `).join("");
@@ -1403,7 +1416,7 @@ function renderGiftCardPaymentPanel(payment, giftCard) {
       <h3>${dollars(giftCard.balanceCents || giftCard.originalBalanceCents)} activated</h3>
       <p>${giftCardSuccessMessage(giftCard)} Share this code with the recipient and keep it somewhere safe.</p>
       <div class="gift-card-code">${escapeHtml(giftCard.code)}</div>
-      <a class="button-link" href="/book.html">Book an experience</a>
+      <a class="button-link" href="${RESOVA_AVAILABILITY_URL}">Book an experience</a>
     `;
     return;
   }
@@ -2571,7 +2584,7 @@ async function addSeasonalChoiceItem(event) {
     id: `seasonal-${Date.now()}`,
     name: el("gameSeasonalName").value.trim(),
     imageUrl: el("gameSeasonalImage").value.trim(),
-    bookingUrl: el("gameSeasonalUrl").value.trim() || "/book.html",
+    bookingUrl: el("gameSeasonalUrl").value.trim() || RESOVA_AVAILABILITY_URL,
     weight: Number(el("gameSeasonalWeight").value || 1),
     isActive: true
   });
@@ -3916,7 +3929,7 @@ async function initConfirmation() {
     target.innerHTML = `
       <p class="eyebrow">Missing booking</p>
       <h1>We could not find a booking reference.</h1>
-      <a class="button-link" href="/book.html">Start a booking</a>
+      <a class="button-link" href="${RESOVA_AVAILABILITY_URL}">Start a booking</a>
     `;
     return;
   }
@@ -3943,7 +3956,7 @@ async function initConfirmation() {
         <p>${escapeHtml(heroCopy)}</p>
         <div class="confirmation-actions">
           ${isConfirmed ? `<a class="button-link" href="/api/bookings/${encodeURIComponent(booking.id)}/calendar.ics">Add to calendar</a>` : ""}
-          <a class="button-link secondary-link" href="/book.html">Book another</a>
+          <a class="button-link secondary-link" href="${RESOVA_AVAILABILITY_URL}">Book another</a>
         </div>
       </section>
       <section class="confirmation-grid">
@@ -3986,7 +3999,7 @@ async function initConfirmation() {
     target.innerHTML = `
       <p class="eyebrow">Could not load confirmation</p>
       <h1>${error.message}</h1>
-      <a class="button-link" href="/book.html">Back to booking</a>
+      <a class="button-link" href="${RESOVA_AVAILABILITY_URL}">Back to booking</a>
     `;
   }
 }
@@ -4066,6 +4079,12 @@ async function initEmployee() {
 
 async function init() {
   const page = document.body.dataset.page;
+  if (page === "booking" && PUBLIC_BOOKING_PROVIDER === "resova") {
+    const requestedExperience = new URLSearchParams(window.location.search).get("experience");
+    window.location.replace(bookingUrlForExperience(requestedExperience));
+    return;
+  }
+
   if (page === "login") {
     await initAuth();
     return;
