@@ -224,7 +224,7 @@ body[data-page="landing"] .hero-grid {
 }
 
 body[data-page="landing"] .section[id] {
-  scroll-margin-top: calc(var(--landing-nav-height) + var(--occasion-strip-height) + 0.5rem);
+  scroll-margin-top: calc(var(--landing-nav-height) + var(--occasion-strip-height));
 }
 
 .hero-grid {
