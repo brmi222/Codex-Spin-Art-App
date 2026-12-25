@@ -47,12 +47,9 @@ const escapeHtml = value => String(value || "")
   .replaceAll("'", "&#039;");
 const selectorEscape = value => window.CSS?.escape ? CSS.escape(value) : String(value || "").replaceAll("\"", "\\\"");
 
-const EXPERIENCE_FINAL_IMAGE_URLS = {
-  splatter: "/assets/single-image-splatter-art.png",
-  spin: "/assets/single-image-spin-art.png",
-  "pour-art": "/assets/single-image-pour-bear.png",
-  tumblers: "/assets/single-image-tumbler.png"
-};
+// Static card imagery comes from each experience's DAM-backed imageUrl in store.json.
+// Hover footage is optional until matching experience-specific clips are added.
+const EXPERIENCE_HOVER_VIDEO_URLS = Object.freeze({});
 
 const heroActionWords = [
   { label: "Pour", color: "#f6c445" },
@@ -569,11 +566,13 @@ function renderExperienceCards() {
   if (!target) return;
 
   target.innerHTML = state.config.experiences.map(experience => {
-    const finalImageUrl = EXPERIENCE_FINAL_IMAGE_URLS[experience.id];
-    const cardClass = finalImageUrl ? "experience-card has-final-image" : "experience-card";
+    const finalImageUrl = experience.imageUrl;
+    const hoverVideoUrl = EXPERIENCE_HOVER_VIDEO_URLS[experience.id];
+    const cardClass = hoverVideoUrl ? "experience-card has-hover-media" : "experience-card";
     return `
     <a class="${cardClass}" href="${bookingUrlForExperience(experience.id)}" style="--experience-image: url('${experience.imageUrl}')" aria-label="Book ${experience.name}">
-      <img class="experience-card-final" src="${finalImageUrl || experience.imageUrl}" alt="">
+      <img class="experience-card-final" src="${finalImageUrl}" alt="">
+      ${hoverVideoUrl ? `<video class="experience-card-hover" src="${hoverVideoUrl}" autoplay muted loop playsinline aria-hidden="true"></video>` : ""}
       <div>
         <span class="ticket-kicker">${experience.durationMinutes} min | reservation fee ${isPerGuest(experience) ? `${dollars(experience.depositCents)} / guest` : `${dollars(experience.depositCents)}`}</span>
         <h3>${experience.name}</h3>
