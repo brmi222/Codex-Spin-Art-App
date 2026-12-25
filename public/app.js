@@ -399,21 +399,36 @@ function renderHeroCopy(copy, occasions = []) {
   `;
 }
 
+function syncLandingHeaderDimensions() {
+  const header = document.querySelector(".topbar");
+  const ticker = el("occasionTickerSticky");
+  if (!header || !ticker) return;
+  const update = () => {
+    document.body.style.setProperty("--landing-nav-height", `${header.getBoundingClientRect().height}px`);
+    document.body.style.setProperty("--occasion-strip-height", `${ticker.getBoundingClientRect().height}px`);
+  };
+  update();
+  if (typeof ResizeObserver !== "undefined") {
+    const observer = new ResizeObserver(update);
+    observer.observe(header);
+    observer.observe(ticker);
+  } else {
+    window.addEventListener("resize", update);
+  }
+}
+
 function renderOccasionTicker(occasions = []) {
-  const targets = [el("occasionTicker"), el("occasionTickerSticky")].filter(Boolean);
-  if (!targets.length) return;
+  const target = el("occasionTickerSticky");
+  if (!target) return;
 
   const occasionItems = occasions.map(item => item.trim()).filter(Boolean);
   const labels = occasionItems.length ? occasionItems : ["Date nights", "Birthdays", "Team building"];
-  const group = labels.map(item => `<span>${item}</span>`).join("");
-  const markup = `
+  const group = labels.map(item => `<span>${escapeHtml(item)}</span>`).join("");
+  target.innerHTML = `
     <div class="occasion-track">
       <div>${group}</div>
     </div>
   `;
-  targets.forEach(target => {
-    target.innerHTML = markup;
-  });
 }
 
 function renderSharedBrand() {
@@ -4092,6 +4107,7 @@ async function initEmployee() {
 
 async function init() {
   const page = document.body.dataset.page;
+  if (page === "landing") syncLandingHeaderDimensions();
   if (page === "booking" && PUBLIC_BOOKING_PROVIDER === "resova") {
     const requestedExperience = new URLSearchParams(window.location.search).get("experience");
     window.location.replace(bookingUrlForExperience(requestedExperience));

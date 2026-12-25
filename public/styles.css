@@ -207,6 +207,26 @@ nav button:hover {
   background: #a82670;
 }
 
+/* The ticker is a sibling of the hero so it can stick throughout the page. */
+body[data-page="landing"] {
+  --landing-nav-height: 68px;
+  --occasion-strip-height: 3.15rem;
+}
+
+body[data-page="landing"] .hero {
+  min-height: calc(100vh - var(--occasion-strip-height));
+  min-height: calc(100svh - var(--occasion-strip-height));
+}
+
+body[data-page="landing"] .hero-grid {
+  padding-top: max(calc(var(--landing-nav-height) + 1rem), clamp(4.5rem, 12vh, 8rem));
+  padding-bottom: clamp(4.5rem, 9vh, 6rem);
+}
+
+body[data-page="landing"] .section[id] {
+  scroll-margin-top: calc(var(--landing-nav-height) + var(--occasion-strip-height) + 0.5rem);
+}
+
 .hero-grid {
   position: relative;
   z-index: 2;
@@ -565,7 +585,7 @@ nav button:hover {
 .hero-scroll-cue {
   position: absolute;
   left: 50%;
-  bottom: 3.85rem;
+  bottom: 1.15rem;
   z-index: 4;
   display: grid;
   place-items: center;
@@ -637,19 +657,22 @@ nav button:hover {
   text-transform: uppercase;
 }
 
-body[data-page="landing"] #occasionTicker {
+/* Suppress the obsolete copy/ribbon if an older HTML shell is cached. */
+body[data-page="landing"] #occasionTicker,
+body[data-page="landing"] .hero .paint-ribbon {
   display: none;
 }
 
 .hero-info-bar-sticky {
   position: sticky;
-  top: 4.55rem;
+  top: var(--landing-nav-height, 68px);
   z-index: 19;
   left: auto;
   right: auto;
   bottom: auto;
   width: 100%;
   min-height: 3.15rem;
+  align-items: center;
   background: rgba(4, 10, 19, 0.94);
   border-bottom: 1px solid rgba(255, 255, 255, 0.12);
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.2);
@@ -3899,7 +3922,17 @@ body[data-page="landing"] .faq-item {
   }
 
   .hero-info-bar {
-    justify-content: flex-start;
+    justify-content: center;
+    padding: 0.55rem 0.65rem;
+    font-size: 0.72rem;
+  }
+
+  .occasion-track span {
+    padding: 0 0.35rem;
+  }
+
+  .occasion-track span + span::before {
+    margin-right: 0.35rem;
   }
 
   .comic-strip {

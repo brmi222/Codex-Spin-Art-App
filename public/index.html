@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Spin Art Raleigh</title>
-    <link rel="stylesheet" href="/styles.css?v=29">
+    <link rel="stylesheet" href="/styles.css?v=31">
   </head>
   <body data-page="landing">
     <header class="topbar">
@@ -28,9 +28,6 @@
       <section class="hero">
         <video class="hero-video" id="heroVideo" autoplay muted loop playsinline hidden></video>
         <div class="hero-media" id="heroMedia"></div>
-        <div class="paint-ribbon" aria-hidden="true">
-          <span></span><span></span><span></span><span></span>
-        </div>
         <div class="hero-grid">
           <div class="hero-copy">
             <img class="hero-logo" id="heroLogo" src="/assets/spin-art-logo.png" alt="Spin Art Nation">
@@ -53,7 +50,9 @@
         </a>
       </section>
 
-      <div class="hero-info-bar hero-info-bar-sticky" id="occasionTickerSticky" aria-label="Popular occasions"></div>
+      <div class="hero-info-bar hero-info-bar-sticky" id="occasionTickerSticky" aria-label="Popular occasions">
+        <div class="occasion-track"><div><span>Date nights</span><span>Rainy days</span><span>Birthdays</span><span>Girls' nights</span><span>Corporate events</span><span>Team building</span><span>Family fun</span></div></div>
+      </div>
 
       <dialog class="choice-game-modal" id="choiceGameModal" aria-labelledby="choiceGameTitle">
         <div class="choice-game-shell">
@@ -148,6 +147,6 @@
       </section>
     </main>
 
-    <script src="/app.js"></script>
+    <script src="/app.js?v=31"></script>
   </body>
 </html>
