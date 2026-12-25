@@ -400,17 +400,20 @@ function renderHeroCopy(copy, occasions = []) {
 }
 
 function renderOccasionTicker(occasions = []) {
-  const target = el("occasionTicker");
-  if (!target) return;
+  const targets = [el("occasionTicker"), el("occasionTickerSticky")].filter(Boolean);
+  if (!targets.length) return;
 
   const occasionItems = occasions.map(item => item.trim()).filter(Boolean);
   const labels = occasionItems.length ? occasionItems : ["Date nights", "Birthdays", "Team building"];
   const group = labels.map(item => `<span>${item}</span>`).join("");
-  target.innerHTML = `
+  const markup = `
     <div class="occasion-track">
       <div>${group}</div>
     </div>
   `;
+  targets.forEach(target => {
+    target.innerHTML = markup;
+  });
 }
 
 function renderSharedBrand() {
