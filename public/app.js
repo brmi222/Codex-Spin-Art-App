@@ -122,7 +122,8 @@ const RESOVA_EXPERIENCE_URLS = Object.freeze({
   splatter: "https://spinartnationraleigh.resova.us/items/view/4",
   spin: "https://spinartnationraleigh.resova.us/items/view/2",
   "pour-art": "https://spinartnationraleigh.resova.us/items/view/3",
-  tumblers: "https://spinartnationraleigh.resova.us/items/view/14"
+  tumblers: "https://spinartnationraleigh.resova.us/items/view/14",
+  "private-events": "https://spinartnationraleigh.resova.us/items/view/9"
 });
 
 function bookingUrlForExperience(experienceId) {
@@ -587,7 +588,10 @@ function renderExperienceCards() {
     const finalImageUrl = experience.imageUrl;
     const hoverVideoUrl = EXPERIENCE_HOVER_VIDEO_URLS[experience.id];
     const cardClass = hoverVideoUrl ? "experience-card has-hover-media" : "experience-card";
-    const bookingUrl = bookingUrlForExperience(experience.id);
+    const bookingUrl = experience.id === "group-events" ? "mailto:info@spincary.com?subject=Corporate%20or%20Group%20Art%20Event" : bookingUrlForExperience(experience.id);
+    const bookingLabel = experience.id === "group-events" ? "Inquire" : "Book this";
+    const cardKicker = experience.id === "group-events" ? "Group events by inquiry" : experience.id === "private-events" ? "90 min | Private party" : `${experience.durationMinutes} min session`;
+    const cardGuests = experience.id === "group-events" ? "Flexible group size" : experience.id === "private-events" ? "10–15 participants" : `${experience.minGuests}-${experience.maxGuests} guests`;
     const detailUrl = {"splatter":"/splatter","spin":"/spin-art","pour-art":"/pour-art","tumblers":"/tumblers","private-events":"/birthday-party","group-events":"/corporate-events"}[experience.id] || "";
     const wrapper = detailUrl
       ? `<article class="${cardClass} has-detail-page" style="--experience-image: url('${experience.imageUrl}')">`
@@ -597,12 +601,12 @@ function renderExperienceCards() {
       <img class="experience-card-final" src="${finalImageUrl}" alt="">
       ${hoverVideoUrl ? `<video class="experience-card-hover" src="${hoverVideoUrl}" autoplay muted loop playsinline aria-hidden="true"></video>` : ""}
       <div>
-        <span class="ticket-kicker">${experience.durationMinutes} min | reservation fee ${isPerGuest(experience) ? `${dollars(experience.depositCents)} / guest` : `${dollars(experience.depositCents)}`}</span>
+        <span class="ticket-kicker">${cardKicker}</span>
         <h3>${experience.name}</h3>
         <p>${experience.summary}</p>
         <div class="ticket-footer">
-          <strong>${experience.minGuests}-${experience.maxGuests} guests</strong>
-          ${detailUrl ? `<span class="experience-card-actions"><a class="experience-learn-link" href="${detailUrl}" aria-label="Learn more about ${experience.name}">Details</a><a class="tile-cue experience-book-link" href="${bookingUrl}" aria-label="Book ${experience.name}">Book this</a></span>` : `<span class="tile-cue">Book this</span>`}
+          <strong>${cardGuests}</strong>
+          ${detailUrl ? `<span class="experience-card-actions"><a class="experience-learn-link" href="${detailUrl}" aria-label="Learn more about ${experience.name}">Details</a><a class="tile-cue experience-book-link" href="${bookingUrl}" aria-label="${bookingLabel} ${experience.name}">${bookingLabel}</a></span>` : `<span class="tile-cue">Book this</span>`}
         </div>
       </div>
     ${detailUrl ? "</article>" : "</a>"}

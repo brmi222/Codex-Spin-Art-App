@@ -1,9 +1,4 @@
 {
-  "review": {
-    "quote": "This was so much fun! Will definitely do it again!",
-    "credit": "Xandra · verified Groupon review",
-    "url": "https://www.groupon.com/biz/cary/spin-art-nation-raleigh"
-  },
   "pages": [
     {
       "id": "splatter",
@@ -20,11 +15,6 @@
       "booking": "https://spinartnationraleigh.resova.us/items/view/4",
       "cta": "Book Splatter",
       "facts": [
-        [
-          "$35",
-          "Reservation fee",
-          "/ guest"
-        ],
         [
           "60 min",
           "Duration"
@@ -100,11 +90,6 @@
       "cta": "Book Spin Art",
       "facts": [
         [
-          "$28",
-          "Reservation fee",
-          "/ guest"
-        ],
-        [
           "60 min",
           "Duration"
         ],
@@ -115,11 +100,11 @@
       ],
       "included": [
         "60-minute session",
-        "Spin station for 1–2 people",
-        "Guided color setup",
-        "Protective gear"
+        "Your own 12×12 canvas",
+        "5 paints to mix your colors",
+        "Shared spin station for 2"
       ],
-      "project": "Choose your canvas size and quantity when booking; 12×12 is the standard size.",
+      "project": "The five paints are red, blue, yellow, black and white.",
       "ribbon": [
         {
           "file": "spin-art-pride-rainbow-canvas-web.jpg",
@@ -150,14 +135,14 @@
       "steps": [
         {
           "title": "Pick your colors.",
-          "copy": "Choose a color combination.",
+          "copy": "Mix your own custom colors.",
           "file": "spin-art-pride-paint-bottles-web.jpg",
           "alt": "Studio paint color selection",
           "caption": ""
         },
         {
           "title": "Spin it.",
-          "copy": "Create patterns as the table spins.",
+          "copy": "Take turns pouring and spinning the canvas.",
           "file": "drive-2619.jpg",
           "alt": "Guest at a spin art station",
           "caption": ""
@@ -174,7 +159,7 @@
         "<strong>Arrive 15 minutes early.</strong>",
         "<strong>Ages 4+.</strong> Guests 12 and under need a parent or guardian.",
         "<strong>Dress for mess.</strong> Wear clothes and shoes you don't mind getting paint on.",
-        "Each spin station accommodates up to two people."
+        "Spin is a partner activity. Each paid participant creates their own canvas."
       ]
     },
     {
@@ -183,7 +168,7 @@
       "title": "Pour Art",
       "accent": "Art",
       "seo": "Pour Art & Pour-a-Bear in Raleigh",
-      "intro": "Layer colors over a bear, unicorn or another sculptural piece to create your own fluid-paint artwork.",
+      "intro": "Choose a resin figure, layer paint over it and create a one-of-a-kind piece to display.",
       "hero": {
         "file": "spin-art-pour-bears-shelf-wide-web.jpg",
         "alt": "Colorful finished pour art bears in the studio",
@@ -192,11 +177,6 @@
       "booking": "https://spinartnationraleigh.resova.us/items/view/3",
       "cta": "Book Pour Art",
       "facts": [
-        [
-          "$32",
-          "Reservation fee",
-          "/ guest"
-        ],
         [
           "60 min",
           "Duration"
@@ -208,11 +188,11 @@
       ],
       "included": [
         "60-minute session",
-        "Paint color bar",
-        "Guided pour setup",
-        "Choice of pour project"
+        "3 paint colors",
+        "All tools and supplies",
+        "Guided pour setup"
       ],
-      "project": "Select your project in the booking calendar; options may include bears, unicorns, shoes and basketballs.",
+      "project": "Choose your figure at checkout; a figure is required and priced separately.",
       "ribbon": [
         {
           "file": "spin-art-pour-bear-black-gold-web.jpg",
@@ -266,7 +246,8 @@
       "visit": [
         "<strong>Arrive 15 minutes early.</strong>",
         "<strong>Ages 4+.</strong> Guests 12 and under need a parent or guardian.",
-        "<strong>Dress for mess.</strong> Wear clothes and shoes you don't mind getting paint on."
+        "<strong>Dress for mess.</strong> Wear clothes and shoes you don't mind getting paint on.",
+        "<strong>Allow 48 hours to dry.</strong> Pick up within two weeks. Shipping is available for an additional charge."
       ]
     },
     {
@@ -285,26 +266,25 @@
       "cta": "Book Tumblers",
       "facts": [
         [
-          "$45",
-          "Reservation fee",
-          "/ guest"
-        ],
-        [
           "60 min",
           "Duration"
         ],
         [
           "1–3",
           "Guests"
+        ],
+        [
+          "16+",
+          "Age"
         ]
       ],
       "included": [
         "60-minute session",
-        "20oz tumbler",
+        "20oz stainless steel tumbler",
         "3 paint colors",
-        "Guided color and finish setup"
+        "Protective gear & guidance"
       ],
-      "project": "Choose a white or black tumbler and any extras in the booking calendar.",
+      "project": "Choose a white or black tumbler.",
       "ribbon": [
         {
           "file": "spin-art-gallery-extra-04-web.jpg",
@@ -341,9 +321,9 @@
         }
       ],
       "visit": [
-        "<strong>Arrive 15 minutes early.</strong>",
-        "<strong>Dress for mess.</strong> Wear clothes and shoes you don't mind getting paint on.",
-        "Confirm finishing and pickup instructions with your studio host."
+        "<strong>Ages 16+ only.</strong>",
+        "<strong>Allow two days to cure.</strong> Your studio host will confirm pickup instructions.",
+        "<strong>Arrive 15 minutes early.</strong> Wear clothes you don't mind getting paint on."
       ]
     },
     {
@@ -352,31 +332,31 @@
       "title": "Birthday Parties",
       "accent": "Parties",
       "seo": "Art Birthday Parties in Raleigh",
-      "intro": "Celebrate with a hands-on art experience, party space and a project for each participant.",
+      "intro": "A private Splatter Art birthday party with canvases, celebration tables and cleanup included.",
       "hero": {
         "file": "spin-art-group-events-02-web.jpg",
         "alt": "Group gathered around the studio party table",
         "caption": ""
       },
-      "booking": "https://spinartnationraleigh.resova.us/items/availability",
+      "booking": "https://spinartnationraleigh.resova.us/items/view/9",
       "cta": "Book a Party",
       "facts": [
         [
-          "Hosted",
-          "Party experience"
+          "90 min",
+          "Party duration"
         ],
         [
-          "Group",
-          "Reservations"
+          "10–15",
+          "Participants"
         ]
       ],
       "included": [
-        "Hosted art activity",
-        "Reserved party space",
-        "Celebration time",
-        "Setup and cleanup"
+        "Private Splatter Room",
+        "Paint & protective gear",
+        "12×12 canvases; 20×20 for birthday guest",
+        "Two celebration tables & cleanup"
       ],
-      "project": "Party package, duration and guest limits are shown in the booking options.",
+      "project": "10 participants included; add guests up to 15.",
       "ribbonLabel": "Studio photos",
       "placeholderLabel": "Party photos soon",
       "ribbon": [
@@ -406,7 +386,7 @@
         },
         {
           "title": "Create together.",
-          "copy": "Make colorful art with your guests.",
+          "copy": "Enjoy 45 minutes in your private Splatter Room.",
           "file": "spin-art-extra-packaging-08-web.jpg",
           "alt": "Guests enjoying the blacklight room",
           "caption": "Studio experience"
@@ -420,10 +400,10 @@
         }
       ],
       "visit": [
-        "<strong>Arrive 15 minutes early.</strong>",
+        "<strong>Arrive 15 minutes early.</strong> The party includes 45 minutes of Splatter Art, 20 minutes for cake and food, and 10 minutes to wrap up.",
         "<strong>Ages 4+.</strong> Guests 12 and under need a parent or guardian.",
-        "<strong>Bring food and drinks if permitted by your package.</strong> Confirm party options with the studio.",
-        "For other art experiences or larger parties, contact the studio."
+        "<strong>Bring food, drinks, cake and decorations.</strong> We'll handle cleanup.",
+        "Book Saturday or Sunday at 10 AM or noon; contact the studio for other times."
       ]
     },
     {
@@ -438,8 +418,8 @@
         "alt": "A group event gathered inside Spin Art Raleigh",
         "caption": ""
       },
-      "booking": "https://spinartnationraleigh.resova.us/items/availability",
-      "cta": "Check Availability",
+      "booking": "mailto:info@spincary.com?subject=Corporate%20or%20Group%20Art%20Event",
+      "cta": "Plan Your Event",
       "facts": [
         [
           "Hosted",
@@ -456,7 +436,7 @@
         "Coordinated project options",
         "Studio setup and cleanup"
       ],
-      "project": "Contact the studio to plan a private event, project mix or larger group.",
+      "project": "Tell us your group size, preferred date and activity so we can coordinate your event.",
       "ribbonLabel": "Studio photos",
       "placeholderLabel": "Event photos soon",
       "ribbon": [
@@ -503,7 +483,13 @@
         "Timing and project options depend on group size and activity.",
         "<strong>Dress for mess.</strong> Wear clothes and shoes you don't mind getting paint on.",
         "Contact the studio about exclusive use, refreshments and larger groups."
-      ]
+      ],
+      "navCta": "Inquire"
     }
-  ]
+  ],
+  "review": {
+    "quote": "This was so much fun! Will definitely do it again!",
+    "credit": "Xandra · verified Groupon review",
+    "url": "https://www.groupon.com/biz/cary/spin-art-nation-raleigh"
+  }
 }

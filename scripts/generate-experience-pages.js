@@ -31,7 +31,7 @@ function renderPage(page,review){
   <title>${e(page.seo)} | Spin Art Raleigh</title>
   <meta name="description" content="${e(page.intro)} Book your experience at Spin Art Raleigh.">
   <link rel="stylesheet" href="/styles.css?v=33">
-  <link rel="stylesheet" href="/experience-detail.css?v=6">
+  <link rel="stylesheet" href="/experience-detail.css?v=7">
 </head>
 <body data-page="experience-detail" data-experience="${e(page.id)}">
   <header class="topbar detail-topbar">
@@ -41,7 +41,7 @@ function renderPage(page,review){
     </a>
     <nav aria-label="Primary navigation">
       <a class="detail-back" href="/#experiences">All experiences</a>
-      <a class="nav-cta" href="${e(page.booking)}">Book Now</a>
+      <a class="nav-cta" href="${e(page.booking)}">${e(page.navCta || "Book Now")}</a>
     </nav>
   </header>
   <main>

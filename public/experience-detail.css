@@ -266,3 +266,6 @@ body[data-experience="private-events"] .detail-hero h1, body[data-experience="gr
   .detail-review { margin-top: 1.2rem; padding-block: .45rem; }
   body[data-experience="private-events"] .detail-hero h1, body[data-experience="group-events"] .detail-hero h1, body[data-experience="tumblers"] .detail-hero h1 { font-size: clamp(2.4rem,9vw,4rem); }
 }
+
+/* Key practical facts, without duplicating or estimating Resova pricing. */
+.detail-facts div:first-child b { color: var(--yellow); }
