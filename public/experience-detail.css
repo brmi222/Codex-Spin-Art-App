@@ -113,3 +113,84 @@ body[data-page="experience-detail"] a:focus-visible { outline: 3px solid var(--y
   .detail-topbar .detail-back { font-size: .85rem; }
   .detail-facts { column-gap: .65rem; }
 }
+
+/* Compact artwork ribbon between the hero and practical details. */
+.detail-artwork-strip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+  padding: 3px 0;
+  background: #071424;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #5c6d80 #071424;
+}
+.detail-artwork-tile {
+  position: relative;
+  height: clamp(94px, 9.2vw, 136px);
+  min-width: 0;
+  overflow: hidden;
+}
+.detail-artwork-sample {
+  background-image: url("/assets/spin-art-gallery-extra-03-web.jpg");
+  background-repeat: no-repeat;
+  background-size: 400% auto;
+}
+.detail-artwork-sample-one { background-position: 0% 32%; }
+.detail-artwork-sample-two { background-position: 75% 8%; }
+.detail-artwork-sample-three { background-position: 7% 50%; }
+.detail-artwork-placeholder {
+  display: grid;
+  place-items: center;
+  background: #1a2a3d;
+  border: 1px solid #334357;
+}
+.detail-artwork-placeholder-icon {
+  position: relative;
+  display: block;
+  width: 30px;
+  height: 25px;
+  border: 1px solid #7d8d9f;
+  border-radius: 3px;
+  opacity: .65;
+  overflow: hidden;
+}
+.detail-artwork-placeholder-icon::before {
+  content: "";
+  position: absolute;
+  border: 1px solid #7d8d9f;
+  transform: rotate(45deg);
+  width: 20px;
+  height: 20px;
+  top: 12px;
+  left: 4px;
+}
+.detail-artwork-placeholder-icon::after {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+  background: #7d8d9f;
+  height: 5px;
+  width: 5px;
+  top: 4px;
+  right: 5px;
+}
+.detail-artwork-label {
+  position: absolute;
+  bottom: 5px;
+  left: 6px;
+  right: 6px;
+  padding: 3px 5px;
+  width: fit-content;
+  max-width: calc(100% - 12px);
+  font-size: .65rem;
+  font-weight: 700;
+  line-height: 1.15;
+  color: #e2e7ef;
+  background: #071424df;
+  border-radius: 2px;
+}
+@media(max-width: 850px) {
+  .detail-artwork-strip { grid-template-columns: repeat(7, minmax(118px, 1fr)); scroll-snap-type: x proximity; }
+  .detail-artwork-tile { height: 98px; scroll-snap-align: start; }
+}
