@@ -637,6 +637,20 @@ nav button:hover {
   text-transform: uppercase;
 }
 
+.hero-info-bar-sticky {
+  position: sticky;
+  top: 4.55rem;
+  z-index: 19;
+  left: auto;
+  right: auto;
+  bottom: auto;
+  width: 100%;
+  min-height: 3.15rem;
+  background: rgba(4, 10, 19, 0.94);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.2);
+}
+
 .occasion-track {
   display: flex;
   width: min(1180px, 100%);
