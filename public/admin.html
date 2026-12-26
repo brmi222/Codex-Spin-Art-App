@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Admin | Spin Art Raleigh</title>
     <link rel="stylesheet" href="/styles.css?v=29">
+    <link rel="stylesheet" href="/promotions.css?v=1">
   </head>
   <body data-page="admin">
     <header class="topbar admin-topbar">
@@ -40,7 +41,7 @@
         <button type="button" data-admin-tab="experiences">Experiences</button>
         <button type="button" data-admin-tab="addons">Add-ons</button>
         <button type="button" data-admin-tab="content">Content</button>
-        <button type="button" data-admin-tab="popups">Popups</button>
+        <button type="button" data-admin-tab="promotions">Promotions</button>
         <button type="button" data-admin-tab="media">Media</button>
         <button type="button" data-admin-tab="game">Game</button>
         <button type="button" data-admin-tab="discounts">Discounts</button>
@@ -176,56 +177,44 @@
         </div>
       </section>
 
-      <section class="admin-panel" data-admin-panel="popups">
-        <div class="admin-card">
+      <section class="admin-panel" data-admin-panel="promotions">
+        <div class="admin-card" id="promotionAdmin">
           <div class="admin-section-heading">
             <div>
-              <h2>Popups</h2>
-              <p class="admin-help">Create announcements for specials, new products, holiday hours, closures, and seasonal promos.</p>
+              <h2>Promotions</h2>
+              <p class="admin-help">Schedule specials, bundles and seasonal offers on the homepage. Booking and prices stay in Resova.</p>
             </div>
-            <button type="button" id="savePopupAdmin">Save popups</button>
+            <div class="promotion-admin-actions">
+              <button type="button" id="promotionRefresh">Refresh metrics</button>
+              <button type="button" id="promotionNew">New promotion</button>
+            </div>
           </div>
-          <form class="schedule-form" id="popupAdminForm">
-            <h3>Add popup</h3>
+          <p class="status" id="promotionStatus" role="status" aria-live="polite"></p>
+          <div id="promotionAdminList" class="promotion-admin-list"></div>
+          <form class="schedule-form promotion-editor" id="promotionEditor" hidden>
+            <h3 id="promotionEditorTitle">New promotion</h3>
             <div class="field-grid">
-              <label>
-                Title
-                <input type="text" id="popupTitle" placeholder="Holiday hours" required>
-              </label>
-              <label>
-                Type
-                <select id="popupType">
-                  <option value="special">Special</option>
-                  <option value="announcement">Announcement</option>
-                  <option value="hours">Holiday hours</option>
-                  <option value="new-product">New product</option>
-                </select>
-              </label>
-              <label>
-                CTA label
-                <input type="text" id="popupCtaLabel" placeholder="Book now">
-              </label>
-              <label>
-                CTA URL
-                <input type="text" id="popupCtaUrl" placeholder="/book.html">
-              </label>
-              <label>
-                Starts
-                <input type="datetime-local" id="popupStarts">
-              </label>
-              <label>
-                Ends
-                <input type="datetime-local" id="popupEnds">
-              </label>
+              <label>Title<input name="title" maxlength="100" required placeholder="Two art experiences for $100"></label>
+              <label>Category<select name="type"><option value="special">Special</option><option value="bundle">Bundle</option><option value="seasonal">Seasonal offer</option><option value="announcement">Announcement</option><option value="holiday-hours">Holiday hours</option><option value="new-product">New experience</option></select></label>
+              <label>Placement<select name="placement"><option value="both">Popup + strip</option><option value="popup">Popup only</option><option value="banner">Strip only</option></select></label>
+              <label>Priority (higher is featured first)<input name="priority" type="number" min="0" max="1000" step="1" value="0"></label>
+              <label>Starts (Raleigh time)<input type="datetime-local" name="startsAt"></label>
+              <label>Ends (Raleigh time)<input type="datetime-local" name="endsAt"></label>
+              <label>Button label<input name="ctaLabel" maxlength="40" placeholder="Shop the offer"></label>
+              <label>Booking or offer link<input name="ctaUrl" maxlength="1500" placeholder="https://spinartnationraleigh.resova.us/…"></label>
             </div>
-            <label>
-              Message
-              <textarea id="popupBody" rows="3" placeholder="Tell guests what changed, what is new, or what is on special." required></textarea>
-            </label>
-            <button type="submit">Add popup</button>
+            <label>Offer details<textarea name="body" rows="3" maxlength="600" placeholder="Describe what's included and important terms."></textarea></label>
+            <label>Image from Media library (or HTTPS image URL)<input name="imageUrl" list="promotionMediaOptions" maxlength="1500" placeholder="Choose a studio image"><datalist id="promotionMediaOptions"></datalist></label>
+            <div id="promotionImagePreview"></div>
+            <label class="inline-toggle"><input type="checkbox" name="isActive"> Active — publish when within schedule</label>
+            <div class="promotion-admin-actions">
+              <button type="submit">Save promotion</button>
+              <button type="button" id="promotionPreview">Preview popup</button>
+              <button type="button" id="promotionCancel">Cancel</button>
+              <button type="button" id="promotionDelete" hidden>Remove</button>
+            </div>
           </form>
-          <div class="schedule-list" id="popupAdminList"></div>
-          <p class="status" id="popupAdminStatus"></p>
+          <p class="admin-help">Metrics are anonymous session-level actions, not completed bookings. Refresh to see current counts.</p>
         </div>
       </section>
 
@@ -558,6 +547,7 @@
       </section>
     </main>
 
-    <script src="/app.js?v=4"></script>
+    <script src="/app.js?v=36"></script>
+    <script src="/promotions.js?v=1"></script>
   </body>
 </html>

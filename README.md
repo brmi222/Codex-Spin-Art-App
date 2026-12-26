@@ -154,3 +154,7 @@ The production version should use database transactions when confirming bookings
 ### Experience detail pages
 
 Edit `data/experience-pages.json` to maintain the six public experience pages, then run `npm run generate:experience-pages` and commit the generated `public/*.html` pages. The pages share `public/experience-detail.css`. Keep reservation links pointed at Resova, use verified studio photos and reviews, and replace marked photo placeholders as customer imagery becomes available.
+
+### Homepage promotions
+
+Owners/admins manage campaigns under Admin → Promotions. Select a photo from Media, enter a title, description and a Resova offer URL, choose popup/strip/both, priority and optional Raleigh-local start/end dates, preview, and activate. Only active, scheduled campaigns are sent to the public page. The popup shows once per browser tab session after seven seconds; the collapsible strip remains accessible independently. The initial extended Christmas bundle is a website campaign only and stops displaying at midnight Raleigh time on January 1, 2027 (edit the campaign to extend or pause it). The site does not apply discounts or modify Resova. Metrics are aggregate, session-deduplicated impressions, dismissals, expansions and CTA clicks; they are not booking conversions. Campaigns and counters use independent SiteSetting keys, or local JSON files when running without a database. No schema migration is required.

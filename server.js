@@ -4,6 +4,8 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const { readStore, writeStore, USE_DATABASE } = require("./lib/storeRepository");
+const promotions = require("./lib/promotions");
+const promotionRate = { epoch: 0, count: 0 };
 const { sendEmail, staffNotificationEmail } = require("./lib/notifications");
 const {
   authenticate,
@@ -248,12 +250,12 @@ async function syncCustomerToDrip(customer, context = {}) {
   return { synced: true };
 }
 
-function parseBody(req) {
+function parseBody(req, maxBytes = 30_000_000) {
   return new Promise((resolve, reject) => {
     let body = "";
     req.on("data", chunk => {
       body += chunk;
-      if (body.length > 30_000_000) {
+      if (body.length > maxBytes) {
         reject(new Error("Request body too large"));
         req.destroy();
       }
@@ -1390,6 +1392,7 @@ async function queueBookingReminderNotification(store, booking, reminder) {
 }
 
 async function processReminderQueue() {
+
   const store = await readStore();
   await cleanupHolds(store);
   let notificationCount = 0;
@@ -1713,6 +1716,47 @@ async function handleApi(req, res, url) {
     const user = USE_DATABASE ? await getSessionUser(req) : null;
     if (!hasRole(user, requiredRoles)) {
       return sendJson(res, user ? 403 : 401, { error: user ? "You do not have access to this area." : "Please sign in." });
+    }
+  }
+
+  // Promotions have their own authenticated config and aggregate, anonymous analytics.
+  if (url.pathname === "/api/promotions" && req.method === "GET") {
+    res.setHeader("Cache-Control", "no-store");
+    return sendJson(res, 200, { promotions: promotions.activePromotions(await promotions.getPromotions()) });
+  }
+  if (url.pathname === "/api/admin/promotions" && ["GET", "PUT"].includes(req.method)) {
+    res.setHeader("Cache-Control", "no-store");
+    if (req.method === "PUT") {
+      try {
+        const payload = await parseBody(req, 160000);
+        await promotions.savePromotions(payload.promotions);
+      } catch (error) { return sendJson(res, 400, { error: error.message }); }
+    }
+    const [items, media, metrics] = await Promise.all([
+      promotions.getPromotions(), promotions.promotionMedia(), promotions.getMetrics()
+    ]);
+    return sendJson(res, 200, { promotions: items, media, metrics });
+  }
+  if (url.pathname === "/api/promotion-events" && req.method === "POST") {
+    // Same-origin only; bounded event names and campaign IDs; no identifiers or customer data.
+    if (req.headers["sec-fetch-site"] && req.headers["sec-fetch-site"] !== "same-origin")
+      return sendJson(res, 403, { error: "Cross-origin event denied." });
+    if (req.headers.origin) {
+      try {
+        if (new URL(req.headers.origin).host !== req.headers.host)
+          return sendJson(res, 403, { error: "Cross-origin event denied." });
+      } catch { return sendJson(res, 403, { error: "Invalid origin." }); }
+    }
+    const epoch = Math.floor(Date.now() / 60000);
+    if (promotionRate.epoch !== epoch) { promotionRate.epoch = epoch; promotionRate.count = 0; }
+    if (++promotionRate.count > 300) return sendJson(res, 429, { error: "Too many events." });
+    try {
+      const payload = await parseBody(req, 2048);
+      const recorded = await promotions.countEvent(payload.id, payload.event);
+      return sendJson(res, recorded ? 200 : 400, { ok: recorded });
+    } catch (error) {
+      console.error("Promotion event failed:", error.message);
+      return sendJson(res, 400, { error: "Unable to record event." });
     }
   }
 

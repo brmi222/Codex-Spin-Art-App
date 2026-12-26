@@ -437,43 +437,6 @@ function renderSharedBrand() {
   if (el("navLogo")) el("navLogo").src = logoUrl;
 }
 
-function activeSitePopups() {
-  const now = Date.now();
-  return (state.config?.site?.popups || []).filter(popup => {
-    if (popup.isActive === false) return false;
-    if (popup.startsAt && new Date(popup.startsAt).getTime() > now) return false;
-    if (popup.endsAt && new Date(popup.endsAt).getTime() < now) return false;
-    if (localStorage.getItem(`spinart-popup-dismissed-${popup.id}`)) return false;
-    return true;
-  });
-}
-
-function renderSitePopup() {
-  if (["admin", "employee", "login"].includes(document.body.dataset.page)) return;
-  const popup = activeSitePopups()[0];
-  if (!popup) return;
-  const modal = document.createElement("div");
-  modal.className = "site-popup";
-  modal.innerHTML = `
-    <div class="site-popup-card" role="dialog" aria-modal="true" aria-label="${escapeAttr(popup.title || "Announcement")}">
-      <button type="button" class="site-popup-close" aria-label="Close announcement">&times;</button>
-      <p class="eyebrow">${escapeHtml(String(popup.type || "Announcement").replaceAll("-", " "))}</p>
-      <h2>${escapeHtml(popup.title || "Spin Art Raleigh update")}</h2>
-      <p>${escapeHtml(popup.body || "")}</p>
-      ${popup.ctaUrl && popup.ctaLabel ? `<a class="button-link" href="${escapeAttr(popup.ctaUrl)}">${escapeHtml(popup.ctaLabel)}</a>` : ""}
-    </div>
-  `;
-  const close = () => {
-    localStorage.setItem(`spinart-popup-dismissed-${popup.id}`, new Date().toISOString());
-    modal.remove();
-  };
-  modal.querySelector(".site-popup-close")?.addEventListener("click", close);
-  modal.addEventListener("click", event => {
-    if (event.target === modal) close();
-  });
-  document.body.appendChild(modal);
-}
-
 function renderLandingBrand() {
   const { site } = state.config;
   setText("heroHeadline", site.hero.headline);
@@ -2312,7 +2275,6 @@ async function loadAdmin() {
   renderReportsAdmin();
   renderExperienceAdmin();
   renderAddOnAdmin();
-  renderPopupAdmin();
   renderStaffAdmin(state.staffUsers);
   renderAdminCustomers();
   bindWaiverDetailButtons(el("adminCustomers"), state.adminBookings || []);
@@ -2419,6 +2381,7 @@ function initAdminTabs() {
     tab.setAttribute("aria-selected", tab.classList.contains("active") ? "true" : "false");
     tab.addEventListener("click", () => activate(tab.dataset.adminTab));
   });
+  if (window.location.hash === "#promotions") activate("promotions");
 }
 
 function readFileAsDataUrl(file) {
@@ -2865,89 +2828,6 @@ async function addAdminAddOn(event) {
   event.target.reset();
   renderAddOnAdmin();
   await saveAddOnAdmin();
-}
-
-function popupConfig() {
-  state.config.site.popups = Array.isArray(state.config.site.popups) ? state.config.site.popups : [];
-  return state.config.site.popups;
-}
-
-function renderPopupAdmin() {
-  const target = el("popupAdminList");
-  if (!target) return;
-  const popups = popupConfig();
-  target.innerHTML = popups.length ? popups.map(popup => `
-    <article class="admin-edit-card" data-popup-editor="${popup.id}">
-      <header>
-        <strong>${escapeHtml(popup.title || "Popup")}</strong>
-        <label class="inline-toggle"><input type="checkbox" data-popup-field="isActive" ${popup.isActive !== false ? "checked" : ""}> Active</label>
-      </header>
-      <div class="field-grid">
-        <label>Title<input type="text" data-popup-field="title" value="${escapeAttr(popup.title || "")}"></label>
-        <label>Type
-          <select data-popup-field="type">
-            ${["special", "announcement", "holiday-hours", "new-product"].map(type => `<option value="${type}" ${popup.type === type ? "selected" : ""}>${type.replaceAll("-", " ")}</option>`).join("")}
-          </select>
-        </label>
-        <label>CTA label<input type="text" data-popup-field="ctaLabel" value="${escapeAttr(popup.ctaLabel || "")}"></label>
-        <label>CTA URL<input type="text" data-popup-field="ctaUrl" value="${escapeAttr(popup.ctaUrl || "")}"></label>
-        <label>Starts<input type="datetime-local" data-popup-field="startsAt" value="${escapeAttr(popup.startsAt || "")}"></label>
-        <label>Ends<input type="datetime-local" data-popup-field="endsAt" value="${escapeAttr(popup.endsAt || "")}"></label>
-      </div>
-      <label>Message<textarea data-popup-field="body" rows="3">${escapeHtml(popup.body || "")}</textarea></label>
-      <button type="button" data-delete-popup="${popup.id}">Delete</button>
-    </article>
-  `).join("") : "<p>No popups configured.</p>";
-  target.querySelectorAll("[data-delete-popup]").forEach(button => {
-    button.addEventListener("click", () => {
-      state.config.site.popups = popups.filter(item => item.id !== button.dataset.deletePopup);
-      renderPopupAdmin();
-    });
-  });
-}
-
-async function addPopupAdmin(event) {
-  event.preventDefault();
-  popupConfig().push({
-    id: `popup-${Date.now()}`,
-    title: el("popupTitle").value.trim(),
-    type: el("popupType").value,
-    body: el("popupBody").value.trim(),
-    ctaLabel: el("popupCtaLabel").value.trim(),
-    ctaUrl: el("popupCtaUrl").value.trim(),
-    startsAt: el("popupStarts").value,
-    endsAt: el("popupEnds").value,
-    isActive: true,
-    createdAt: new Date().toISOString()
-  });
-  event.target.reset();
-  renderPopupAdmin();
-  await savePopupAdmin();
-}
-
-async function savePopupAdmin() {
-  setText("popupAdminStatus", "Saving popups...");
-  state.config.site.popups = popupConfig().map(popup => {
-    const card = document.querySelector(`[data-popup-editor="${selectorEscape(popup.id)}"]`);
-    if (!card) return popup;
-    return {
-      ...popup,
-      title: card.querySelector("[data-popup-field='title']")?.value.trim() || popup.title,
-      type: card.querySelector("[data-popup-field='type']")?.value || popup.type,
-      body: card.querySelector("[data-popup-field='body']")?.value.trim() || "",
-      ctaLabel: card.querySelector("[data-popup-field='ctaLabel']")?.value.trim() || "",
-      ctaUrl: card.querySelector("[data-popup-field='ctaUrl']")?.value.trim() || "",
-      startsAt: card.querySelector("[data-popup-field='startsAt']")?.value || "",
-      endsAt: card.querySelector("[data-popup-field='endsAt']")?.value || "",
-      isActive: Boolean(card.querySelector("[data-popup-field='isActive']")?.checked)
-    };
-  });
-  state.config = await api("/api/config", {
-    method: "PUT",
-    body: JSON.stringify({ site: state.config.site })
-  });
-  renderPopupAdmin();
-  setText("popupAdminStatus", "Popups saved.");
 }
 
 function renderStaffAdmin(staffUsers = []) {
@@ -4067,8 +3947,6 @@ async function initAdmin() {
   el("saveExperienceAdmin")?.addEventListener("click", saveExperienceAdmin);
   el("saveAddOnAdmin")?.addEventListener("click", saveAddOnAdmin);
   el("addOnAdminForm")?.addEventListener("submit", addAdminAddOn);
-  el("popupAdminForm")?.addEventListener("submit", addPopupAdmin);
-  el("savePopupAdmin")?.addEventListener("click", savePopupAdmin);
   el("staffAdminForm")?.addEventListener("submit", addStaffAdmin);
 }
 
@@ -4131,7 +4009,6 @@ async function init() {
   state.config = await api("/api/config");
   state.selectedExperienceId = state.config.experiences[0].id;
   renderSharedBrand();
-  renderSitePopup();
   initLogout();
 
   if (page === "occasion") {
