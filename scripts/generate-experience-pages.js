@@ -4,7 +4,8 @@ const path = require("node:path");
 function renderPage(page,review){
   const e=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
   const img=(item,attrs="")=>`<img src="/assets/${e(item.file)}" alt="${e(item.alt)}"${attrs ? " "+attrs:""}>`;
-  const btn=(cls="")=>`<a class="detail-primary${cls?" "+cls:""}" href="${e(page.booking)}">${e(page.cta)} <span aria-hidden="true">→</span></a>`;
+  const bookingTab = /^https:\/\/spinartnationraleigh\.resova\.us\//i.test(page.booking) ? ' target="_blank" rel="noopener" title="Opens in a new tab"' : "";
+  const btn=(cls="")=>`<a class="detail-primary${cls?" "+cls:""}" href="${e(page.booking)}"${bookingTab}>${e(page.cta)} <span aria-hidden="true">→</span></a>`;
   const ribbon=[...page.ribbon,...Array.from({length:Math.max(0,7-page.ribbon.length)},()=>null)].map((item,i)=>{
     const label=i===0?(page.ribbonLabel||"Studio samples"):i===6&&!item?(page.placeholderLabel||"Customer photos soon"):"";
     const tag=label?`<span class="detail-artwork-label" aria-hidden="true">${e(label)}</span>`:"";
@@ -41,7 +42,7 @@ function renderPage(page,review){
     </a>
     <nav aria-label="Primary navigation">
       <a class="detail-back" href="/#experiences">All experiences</a>
-      <a class="nav-cta" href="${e(page.booking)}">${e(page.navCta || "Book Now")}</a>
+      <a class="nav-cta" href="${e(page.booking)}"${bookingTab}>${e(page.navCta || "Book Now")}</a>
     </nav>
   </header>
   <main>

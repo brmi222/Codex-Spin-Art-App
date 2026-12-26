@@ -55,6 +55,13 @@
     }
     const link = make("a", className, p.ctaLabel + " →");
     link.href = url;
+    const destination = new URL(url, window.location.href);
+    if ((destination.protocol === "https:" && destination.origin !== window.location.origin) ||
+        (destination.origin === window.location.origin && ["/book.html", "/book"].includes(destination.pathname))) {
+      link.target = "_blank";
+      link.rel = "noopener";
+      link.title = "Opens in a new tab";
+    }
     link.addEventListener("click", () => track(p, event));
     return link;
   }
