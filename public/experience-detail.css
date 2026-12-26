@@ -253,9 +253,15 @@ body[data-page="experience-detail"] a:focus-visible { outline: 3px solid var(--y
 .detail-inclusion-list li::before { content: ""; flex: 0 0 8px; width: 8px; height: 8px; transform: rotate(45deg); background: var(--yellow); }
 .detail-project-note { margin: .8rem 0 0; color: #b9c7d8; font-size: .85rem; line-height: 1.45; }
 .detail-how { padding-top: 1.7rem; }
-.detail-review { display: flex; gap: .5rem 1rem; align-items: baseline; justify-content: space-between; flex-wrap: wrap; border-left: 3px solid var(--yellow); padding: .65rem 0 .65rem 1rem; margin-top: 1.75rem; }
-.detail-review blockquote { margin: 0; color: #f4d582; font-size: clamp(1rem,1.8vw,1.25rem); font-weight: 740; line-height: 1.4; }
-.detail-review a { color: #c7d0de; font-size: .8rem; text-decoration: underline; text-underline-offset: 3px; }
+.detail-social-proof { border-top: 1px solid rgba(255,255,255,.14); padding-block: clamp(1.5rem,3vw,2.25rem) 3rem; text-align: center; }
+.detail-social-proof h2 { color: #fff; font-size: clamp(1.2rem,2vw,1.5rem); font-weight: 850; line-height: 1.2; margin: 0 0 .95rem; }
+.detail-review { display: grid; gap: .75rem; width: min(100%,39rem); margin: 0 auto; padding: 1.15rem 1.35rem; border-radius: 10px; border: 1px solid #35475a; background: #122236; text-align: left; }
+.detail-review-author { display: flex; gap: .75rem; align-items: center; }
+.detail-review-avatar { display: grid; place-items: center; flex: 0 0 42px; width: 42px; height: 42px; background: #30475c; color: #fff; font-size: 1.2rem; font-weight: 800; border-radius: 50%; }
+.detail-review-identity { display: grid; gap: .15rem; min-width: 0; }
+.detail-review-identity strong { color: #fff; font-size: 1rem; line-height: 1.2; }
+.detail-review blockquote { margin: 0; color: #e6edf5; font-size: clamp(1rem,1.7vw,1.12rem); font-weight: 500; line-height: 1.5; }
+.detail-review a { color: #c5e0c2; font-size: .82rem; line-height: 1.3; text-decoration: underline; text-underline-offset: 3px; }
 .detail-review a:hover { color: #fff; }
 body[data-experience="tumblers"] .detail-hero-photo { object-position: 83% 50%; }
 body[data-experience="pour-art"] .detail-hero-photo { object-position: 75% 50%; }
@@ -263,7 +269,8 @@ body[data-experience="private-events"] .detail-hero h1, body[data-experience="gr
 @media(max-width:720px) {
   .detail-includes { padding-block: 1.2rem; }
   .detail-inclusion-list { grid-template-columns: repeat(2,minmax(0,1fr)); gap: .7rem .9rem; }
-  .detail-review { margin-top: 1.2rem; padding-block: .45rem; }
+  .detail-review { padding: 1rem; }
+  .detail-social-proof { padding-block: 1.4rem 2rem; }
   body[data-experience="private-events"] .detail-hero h1, body[data-experience="group-events"] .detail-hero h1, body[data-experience="tumblers"] .detail-hero h1 { font-size: clamp(2.4rem,9vw,4rem); }
 }
 

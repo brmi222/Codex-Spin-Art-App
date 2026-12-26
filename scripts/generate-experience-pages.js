@@ -31,7 +31,7 @@ function renderPage(page,review){
   <title>${e(page.seo)} | Spin Art Raleigh</title>
   <meta name="description" content="${e(page.intro)} Book your experience at Spin Art Raleigh.">
   <link rel="stylesheet" href="/styles.css?v=33">
-  <link rel="stylesheet" href="/experience-detail.css?v=7">
+  <link rel="stylesheet" href="/experience-detail.css?v=8">
 </head>
 <body data-page="experience-detail" data-experience="${e(page.id)}">
   <header class="topbar detail-topbar">
@@ -71,10 +71,6 @@ function renderPage(page,review){
       <ol class="detail-steps">
         ${steps}
       </ol>
-      <aside class="detail-review" aria-label="Studio guest review">
-        <blockquote>“${e(review.quote)}”</blockquote>
-        <a href="${e(review.url)}" target="_blank" rel="noopener noreferrer">${e(review.credit)} <span class="detail-review-studio">· studio guest</span></a>
-      </aside>
       <div class="detail-bottom">
         <details class="detail-visit-accordion">
           <summary>Know before you go<span class="detail-accordion-icon" aria-hidden="true"></span></summary>
@@ -84,6 +80,19 @@ function renderPage(page,review){
         </details>
         ${btn("detail-final-book")}
       </div>
+    </section>
+    <section class="detail-wrap detail-social-proof" aria-labelledby="detail-review-title">
+      <h2 id="detail-review-title">What studio guests say</h2>
+      <figure class="detail-review">
+        <figcaption class="detail-review-author">
+          <span class="detail-review-avatar" aria-hidden="true">${e(review.author.slice(0,1).toUpperCase())}</span>
+          <div class="detail-review-identity">
+            <strong>${e(review.author)}</strong>
+            <a href="${e(review.url)}" target="_blank" rel="noopener noreferrer">${e(review.source)} <span aria-hidden="true">↗</span></a>
+          </div>
+        </figcaption>
+        <blockquote>“${e(review.quote)}”</blockquote>
+      </figure>
     </section>
   </main>
 </body>
